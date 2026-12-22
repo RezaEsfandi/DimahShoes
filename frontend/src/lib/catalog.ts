@@ -1,8 +1,8 @@
 export type Picture = { id: number; image: string; alt_text?: string; is_primary?: boolean; color?: number | null; order?: number }
 export type SizeCell = { name: string; in_stock: boolean }
-export type Swatch = { name: string; hex_code: string }
+export type Swatch = { id: number; name: string; hex_code: string }
 export type CategoryRef = { id: number; name: string; slug: string; parent?: { id: number; name: string; slug: string } | null }
-export type Category = { id: number; name: string; slug: string; children: Category[] }
+export type Category = { id: number; name: string; slug: string; description: string; image: string | null; children: Category[] }
 
 export type ProductCardData = {
   id: number; name: string; slug: string; short_description?: string
@@ -45,17 +45,6 @@ export const faDate = (value: string) => new Date(value).toLocaleDateString('fa-
 
 /** Paris points: two thirds of a centimetre, measured on a last 1.5cm longer than the foot. */
 export const sizeForFoot = (centimetres: number) => Math.round((centimetres + 1.5) * 1.5)
-
-/** The cardboard a shoe comes in. Colour follows the kind of shoe, so shelves can be read at a glance. */
-export type Box = 'blue' | 'rose' | 'gum' | 'moss'
-export function boxFor(slug?: string): Box {
-  const kind = slug?.split('-')[1]
-  if (kind === 'heels' || kind === 'formal') return 'rose'
-  if (kind === 'boots' || kind === 'giveh') return 'gum'
-  if (kind === 'sandals' || kind === 'loafers') return 'moss'
-  return 'blue'
-}
-export const boxClass: Record<Box, string> = { blue: 'bg-box-blue', rose: 'bg-box-rose', gum: 'bg-box-gum', moss: 'bg-box-moss' }
 
 export function mediaUrl(value?: string | null): string {
   if (!value) return '/placeholder-product.svg'

@@ -10,7 +10,7 @@ async function read<T>(path: string, fallback: T, revalidate = 30): Promise<T> {
   } catch { return fallback }
 }
 
-export const getCategories = cache(async () => (await read<{ results: Category[] }>('/categories/', { results: [] }, 60)).results)
+export const getCategories = cache(async () => (await read<{ results: Category[] }>('/categories/', { results: [] }, 10)).results)
 export const getFeatured = () => read<ProductCardData[]>('/products/featured/', [])
 export const getApprovedReviews = async () => (await read<{ results: Review[] }>('/reviews/?page_size=3', { results: [] })).results
 export type ProductPage = { count: number; next: string | null; previous: string | null; results: ProductCardData[] }

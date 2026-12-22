@@ -44,7 +44,7 @@ export function EmptyBox({ title, children, action }: { title: string; children?
 export function Stars({ value, count }: { value: number; count?: number }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-sm">
-      <span className="relative inline-block leading-none text-ink/20" dir="ltr" aria-hidden="true">★★★★★<span className="absolute inset-y-0 left-0 overflow-hidden text-gum" style={{ width: `${(value / 5) * 100}%` }}>★★★★★</span></span>
+      <span className="relative inline-block leading-none text-ink/20" dir="ltr" aria-hidden="true">★★★★★<span className="absolute inset-y-0 left-0 overflow-hidden text-brass" style={{ width: `${(value / 5) * 100}%` }}>★★★★★</span></span>
       <span className="sr-only">{fa(value)} از ۵</span>
       {count !== undefined && <span className="text-ink-soft">{fa(value)} از {fa(count)} نظر</span>}
     </span>

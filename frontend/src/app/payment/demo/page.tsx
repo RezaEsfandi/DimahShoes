@@ -33,7 +33,7 @@ function Demo({ authority }: { authority: string }) {
   return (
     <div className="mx-auto max-w-md px-4 pt-14">
       <h1 className="sign text-4xl">درگاه آزمایشی</h1>
-      <p className="mt-3 rounded bg-box-gum px-4 py-3">این درگاه واقعی نیست. پولی جابه‌جا نمی‌شود و نباید اطلاعات کارت وارد کنید.</p>
+      <p className="mt-3 rounded bg-well px-4 py-3">این درگاه واقعی نیست. پولی جابه‌جا نمی‌شود و نباید اطلاعات کارت وارد کنید.</p>
       <p className="mt-6 flex justify-between border-y border-line py-4"><span>مبلغ</span><b>{toman(data.amount)} تومان</b></p>
       {data.outcome === 'approved' ? <Link href={`/payment/verify?Authority=${encodeURIComponent(authority)}&Status=OK`} className="btn-main mt-6 w-full">ادامه</Link> : (
         <div className="mt-6 grid gap-3"><button type="button" disabled={busy} onClick={() => choose('approved')} className="btn-main">پرداخت موفق</button><button type="button" disabled={busy} onClick={() => choose('failed')} className="btn-line">پرداخت ناموفق</button><button type="button" disabled={busy} onClick={() => choose('cancelled')} className="btn underline">انصراف</button></div>

@@ -41,7 +41,7 @@ export default async function ProductsPage({ searchParams }: Props) {
       <Crumbs items={[...(parent && state.categories.length === 1 ? [{ label: parent.name, href: `/products?categories=${parent.slug}` }] : []), { label: title }]} />
       <h1 className="sign mt-3 text-4xl sm:text-6xl">{title}</h1>
 
-      <nav aria-label="فیلتر شمارهٔ پا" className="mt-6 grid grid-cols-11 border-t-[3px] border-ink bg-gum">
+      <nav aria-label="فیلتر شمارهٔ پا" className="mt-6 grid grid-cols-11 border-t-2 border-ink bg-well">
         {SIZE_RUN.map((size) => {
           const on = state.sizes.includes(size)
           return <Link key={size} href={catalogHref(state, { sizes: toggle(state.sizes, size) })} scroll={false} aria-current={on || undefined} aria-label={`شمارهٔ ${fa(size)}${on ? '، انتخاب شده' : ''}`} className={`ruler-tick relative pb-2.5 pt-5 text-center text-[17px] font-bold sm:text-xl ${on ? 'bg-oxblood text-white' : 'hover:bg-ink hover:text-white'}`}>{fa(size)}</Link>
@@ -70,7 +70,7 @@ export default async function ProductsPage({ searchParams }: Props) {
             </EmptyBox>
           ) : (
             <>
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">{data.results.map((product, index) => <ProductCard key={product.id} product={product} priority={index < 3} />)}</div>
+              <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-9 sm:gap-x-5 xl:grid-cols-3">{data.results.map((product, index) => <ProductCard key={product.id} product={product} priority={index < 3} />)}</div>
               {(data.previous || data.next) && (
                 <nav aria-label="صفحه‌ها" className="mt-10 flex items-center justify-center gap-4">
                   {data.previous && <Link href={catalogHref(state, { page: state.page - 1 })} className="btn-line">صفحهٔ قبل</Link>}
@@ -95,7 +95,7 @@ function Filters({ state, categories, colors }: { state: CatalogState; categorie
         {categories.map((parent) => (
           <div key={parent.id} className="mb-4">
             <Link href={catalogHref(state, { categories: isOn(parent.slug) ? [] : [parent.slug] })} aria-current={isOn(parent.slug) || undefined} className={`sign text-xl ${isOn(parent.slug) ? 'text-oxblood underline underline-offset-8' : 'hover:text-oxblood'}`}>{parent.name}</Link>
-            <ul className="mt-1.5 border-s-2 border-gum ps-3 max-lg:grid max-lg:grid-cols-2">
+            <ul className="mt-1.5 border-s border-line ps-3 max-lg:grid max-lg:grid-cols-2">
               {parent.children.map((child) => <li key={child.id}><Link href={catalogHref(state, { categories: isOn(child.slug) ? [parent.slug] : [child.slug] })} aria-current={isOn(child.slug) || undefined} className={`block py-1 ${isOn(child.slug) ? 'font-bold text-oxblood' : 'hover:underline'}`}>{child.name}</Link></li>)}
             </ul>
           </div>

@@ -26,7 +26,7 @@ export default function AccountShell({ title, children, action }: { title: strin
       <div className="shop grid gap-x-12 gap-y-6 pt-10 lg:grid-cols-[210px_1fr]">
         <aside>
           <p className="font-bold">{user?.full_name || 'حساب من'}</p><p className="text-sm text-ink-soft">{user && fa(user.mobile)}</p>
-          <nav aria-label="حساب من" className="no-bar mt-4 flex overflow-x-auto border-b-[6px] border-gum lg:block lg:border-b-0 lg:border-s-[6px]">
+          <nav aria-label="حساب من" className="no-bar mt-4 flex overflow-x-auto border-b-[6px] border-brass lg:block lg:border-b-0 lg:border-s-[6px]">
             {LINKS.map(([href, label]) => <Link key={href} href={href} aria-current={pathname.startsWith(href) ? 'page' : undefined} className="block whitespace-nowrap px-4 py-2.5 hover:underline aria-[current]:bg-oxblood aria-[current]:font-bold aria-[current]:text-white">{label}</Link>)}
             <button type="button" onClick={leave} className="block whitespace-nowrap px-4 py-2.5 text-ink-soft hover:underline">خروج</button>
           </nav>

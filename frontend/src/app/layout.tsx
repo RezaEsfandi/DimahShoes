@@ -7,7 +7,7 @@ import { siteUrl } from '@/lib/seo'
 import { getCategories } from '@/lib/server-catalog'
 import { Providers } from './providers'
 
-export const viewport: Viewport = { themeColor: '#7a1f2e' }
+export const viewport: Viewport = { themeColor: '#5e1a27' }
 
 export async function generateMetadata(): Promise<Metadata> {
   const content = await getPublishedStorefront()

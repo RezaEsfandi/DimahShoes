@@ -1,66 +1,81 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import CategoryWall from '@/components/shop/CategoryWall'
 import FootSizer from '@/components/shop/FootSizer'
+import LaceList from '@/components/shop/LaceList'
 import ProductCard from '@/components/shop/ProductCard'
+import Showcase, { type ShowcaseShoe } from '@/components/shop/Showcase'
 import SizeRuler from '@/components/shop/SizeRuler'
 import { Stars } from '@/components/ui/bits'
-import { mediaUrl } from '@/lib/catalog'
+import { mediaUrl, SIZE_RUN, type ProductCardData } from '@/lib/catalog'
 import { getPublishedStorefront } from '@/lib/published-storefront'
-import { getApprovedReviews, getCategories, getFeatured } from '@/lib/server-catalog'
+import { getApprovedReviews, getCategories, getFeatured, getProducts } from '@/lib/server-catalog'
+
+/** Only what the showcase draws: one side view per colour, and the sizes with a pair left. */
+function forShowcase(product: ProductCardData): ShowcaseShoe {
+  const views = product.colors.flatMap((color) => {
+    const image = product.images.find((item) => item.color === color.id)
+    return image ? [{ color: color.name, hex: color.hex_code, image: mediaUrl(image.image) }] : []
+  })
+  const main = product.primary_image ?? product.images[0]
+  if (!views.length && main) views.push({ color: '', hex: '#8a8a8a', image: mediaUrl(main.image) })
+  views.sort((a, b) => Number(b.image === mediaUrl(main?.image)) - Number(a.image === mediaUrl(main?.image)))
+  return {
+    slug: product.slug, name: product.name, price: product.price, was: product.old_price, views,
+    department: product.category?.parent?.slug ?? product.category?.slug ?? '',
+    sizes: product.sizes.filter((size) => size.in_stock).map((size) => size.name),
+  }
+}
 
 export default async function HomePage() {
-  const [content, categories, featured, reviews] = await Promise.all([getPublishedStorefront(), getCategories(), getFeatured(), getApprovedReviews()])
+  const [content, categories, featured, stocked, reviews] = await Promise.all([
+    getPublishedStorefront(), getCategories(), getFeatured(), getProducts('page_size=48&in_stock=true'), getApprovedReviews(),
+  ])
   const { home } = content
-  const cells = home.categories.filter((item) => item.enabled)
-  const shelves = categories.map((department) => ({
-    department, cells: cells.filter((item) => new URL(item.href, 'http://x').searchParams.get('categories')?.startsWith(`${department.slug}-`)),
-  })).filter((shelf) => shelf.cells.length)
-  const stray = cells.filter((item) => !shelves.some((shelf) => shelf.cells.includes(item)))
+  const shoes = home.hero.live
+    ? [...new Map([...featured, ...(stocked?.results ?? [])].map((product) => [product.slug, product])).values()].map(forShowcase)
+      .filter((shoe) => shoe.views.length && shoe.sizes.some((size) => SIZE_RUN.includes(size)))
+    : []
+  // Departments take turns, so the opening line-up is never all of one kind.
+  const turn = new Map(shoes.map((shoe) => [shoe, shoes.filter((other) => other.department === shoe.department).indexOf(shoe)]))
+  const rank = (slug: string) => categories.findIndex((item) => item.slug === slug)
+  shoes.sort((a, b) => turn.get(a)! - turn.get(b)! || rank(a.department) - rank(b.department))
+  const departments = categories.filter((item) => shoes.some((shoe) => shoe.department === item.slug)).map(({ slug, name }) => ({ slug, name }))
 
   return (
     <>
-      {home.hero.enabled && (
-        <section className="relative overflow-hidden bg-box-blue">
-          <div aria-hidden="true" className="absolute bottom-0 end-0 h-[calc(62px+28vw)] w-full bg-gum lg:h-full lg:w-[38%]" />
-          <div className="shop relative grid lg:grid-cols-[1fr_1.35fr] lg:items-end">
+      {home.hero.enabled && (shoes.length ? <Showcase title={home.hero.title} description={home.hero.description} shoes={shoes} departments={departments} /> : (
+        <section className="bg-well">
+          <div className="shop grid lg:grid-cols-[1fr_1.35fr] lg:items-end">
             <div className="pb-6 pt-14 lg:pb-20 lg:pt-24">
-              <h1 className="sign text-[52px] leading-[1.05] text-oxblood sm:text-7xl xl:text-[92px]">{home.hero.title.split(/(?<=،)\s+/).map((line) => <span key={line} className="block">{line} </span>)}</h1>
+              <h1 className="sign text-[52px] leading-none sm:text-7xl xl:text-[92px]">{home.hero.title}</h1>
               <p className="mt-5 max-w-md text-[17px] leading-8">{home.hero.description}</p>
               <p className="mt-6 flex flex-wrap gap-x-7 gap-y-2 text-[17px]">
-                {home.hero.primary_label && <Link href={home.hero.primary_href} className="font-bold underline decoration-oxblood decoration-2 underline-offset-8">{home.hero.primary_label}</Link>}
-                {home.hero.secondary_label && <Link href={home.hero.secondary_href} className="font-bold underline decoration-oxblood decoration-2 underline-offset-8">{home.hero.secondary_label}</Link>}
+                {home.hero.primary_label && <Link href={home.hero.primary_href} className="link">{home.hero.primary_label}</Link>}
+                {home.hero.secondary_label && <Link href={home.hero.secondary_href} className="link">{home.hero.secondary_label}</Link>}
               </p>
             </div>
-            {home.hero.image && <Image src={mediaUrl(home.hero.image)} alt="یک کفش پاشنه‌بلند زنانه کنار یک نیم‌بوت مردانه" width={1800} height={760} priority sizes="(min-width: 1024px) 60vw, 100vw" className="step-on -mb-px w-full object-contain object-bottom" />}
+            {home.hero.image && <Image src={mediaUrl(home.hero.image)} alt="" width={1800} height={760} priority sizes="(min-width: 1024px) 60vw, 100vw" className="w-full object-contain object-bottom" />}
           </div>
-          <div className="relative border-t-[3px] border-ink bg-white"><div className="shop"><SizeRuler /></div></div>
+          <div className="border-t border-ink bg-white"><div className="shop"><SizeRuler /></div></div>
         </section>
-      )}
+      ))}
 
-      {shelves.length > 0 && (
-        <section className="shop pt-20" aria-labelledby="shelves">
-          <h2 id="shelves" className="sr-only">{home.categories_title}</h2>
-          <div className="space-y-16">
-            {shelves.map(({ department, cells: items }, index) => (
-              <div key={department.id} className="grid gap-y-6 lg:grid-cols-[190px_1fr]">
-                <Link href={`/products?categories=${department.slug}`} className={`sign flex items-center justify-between rounded px-5 py-3 text-4xl text-white lg:me-6 lg:flex-col lg:items-start lg:justify-end lg:rounded-none lg:rounded-t lg:pb-4 lg:text-5xl ${index % 2 ? 'bg-navy hover:bg-ink' : 'bg-anar hover:bg-oxblood'}`}>
-                  {department.name}<span className="font-sans text-sm font-bold underline underline-offset-4">همه را ببین</span>
-                </Link>
-                <Shelf items={items} />
-              </div>
-            ))}
-          </div>
+      {categories.length > 0 && (
+        <section className="shop pt-20" aria-labelledby="departments">
+          <h2 id="departments" className="sign text-4xl sm:text-6xl">{home.categories_title}</h2>
+          {home.categories_subtitle && <p className="mt-2 text-ink-soft">{home.categories_subtitle}</p>}
+          <div className="mt-8 space-y-14">{categories.map((department, index) => <CategoryWall key={department.id} department={department} index={index} />)}</div>
         </section>
       )}
-      {stray.length > 0 && <section className="shop pt-16"><Shelf items={stray} /></section>}
 
       {home.best_sellers.enabled && featured.length > 0 && (
         <section className="shop pt-24" aria-labelledby="counter">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-            <div><h2 id="counter" className="sign text-3xl sm:text-[42px]">{home.best_sellers.title}</h2>{home.best_sellers.subtitle && <p className="mt-1 text-ink-soft">{home.best_sellers.subtitle}</p>}</div>
+            <div><h2 id="counter" className="sign text-3xl sm:text-5xl">{home.best_sellers.title}</h2>{home.best_sellers.subtitle && <p className="mt-1 text-ink-soft">{home.best_sellers.subtitle}</p>}</div>
             <Link href={home.best_sellers.href} className="link">{home.best_sellers.link_label}</Link>
           </div>
-          <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">{featured.slice(0, 8).map((product) => <ProductCard key={product.id} product={product} />)}</div>
+          <div className="mt-7 grid grid-cols-2 gap-x-3 gap-y-9 sm:gap-x-5 lg:grid-cols-4">{featured.slice(0, 8).map((product) => <ProductCard key={product.id} product={product} />)}</div>
         </section>
       )}
 
@@ -71,7 +86,7 @@ export default async function HomePage() {
               {home.seasonal.eyebrow && <p>{home.seasonal.eyebrow}</p>}
               <h2 className="sign text-4xl sm:text-6xl">{home.seasonal.title}</h2>
               <p className="mt-4 max-w-md leading-8 text-white/90">{home.seasonal.description}</p>
-              {home.seasonal.cta_label && <Link href={home.seasonal.cta_href} className="btn mt-7 bg-gum text-ink hover:bg-white">{home.seasonal.cta_label}</Link>}
+              {home.seasonal.cta_label && <Link href={home.seasonal.cta_href} className="btn mt-7 bg-brass text-ink hover:bg-white">{home.seasonal.cta_label}</Link>}
             </div>
             {home.seasonal.image && <Image src={mediaUrl(home.seasonal.image)} alt="" width={1600} height={900} sizes="(min-width: 1024px) 60vw, 100vw" className="-mb-2 -mt-16 w-full sm:-mt-24 lg:mt-0" />}
           </div>
@@ -85,7 +100,7 @@ export default async function HomePage() {
           {home.story.image && <Image src={mediaUrl(home.story.image)} alt="" width={1400} height={1000} sizes="(min-width: 1024px) 50vw, 100vw" className="w-full" />}
           <div>
             {home.story.eyebrow && <p>{home.story.eyebrow}</p>}
-            <h2 className="sign text-3xl sm:text-[42px]">{home.story.title}</h2>
+            <h2 className="sign text-3xl sm:text-5xl">{home.story.title}</h2>
             <p className="mt-4 max-w-prose whitespace-pre-line text-[16px] leading-9">{home.story.description}</p>
             {home.story.cta_label && <Link href={home.story.cta_href} className="link mt-5 inline-block">{home.story.cta_label}</Link>}
           </div>
@@ -94,7 +109,7 @@ export default async function HomePage() {
 
       {home.testimonials.enabled && reviews.length > 0 && (
         <section className="shop pt-24">
-          <h2 className="sign text-3xl sm:text-[42px]">{home.testimonials.title}</h2>
+          <h2 className="sign text-3xl sm:text-5xl">{home.testimonials.title}</h2>
           <div className="mt-6 grid gap-x-10 gap-y-8 md:grid-cols-3">
             {reviews.map((review) => (
               <blockquote key={review.id} className="border-t-2 border-ink pt-4">
@@ -108,29 +123,10 @@ export default async function HomePage() {
 
       {content.benefits.some((item) => item.enabled) && (
         <section className="shop pt-24" aria-labelledby="before">
-          <h2 id="before" className="sign text-3xl sm:text-[42px]">{home.benefits_title}</h2>
-          <dl className="mt-6 divide-y divide-line border-y border-line">
-            {content.benefits.filter((item) => item.enabled).map((item) => <div key={item.title} className="grid gap-x-10 gap-y-1 py-5 sm:grid-cols-[280px_1fr]"><dt className="text-[17px] font-bold">{item.title}</dt><dd className="text-ink-soft">{item.description}</dd></div>)}
-          </dl>
+          <h2 id="before" className="sign text-3xl sm:text-5xl">{home.benefits_title}</h2>
+          <div className="mt-9"><LaceList items={content.benefits.filter((item) => item.enabled)} /></div>
         </section>
       )}
     </>
-  )
-}
-
-function Shelf({ items }: { items: { title: string; subtitle: string; image: string; href: string }[] }) {
-  return (
-    <ul className="grid grid-cols-3 gap-y-7 self-end lg:grid-cols-6">
-      {items.map((item) => (
-        <li key={item.href}>
-          <Link href={item.href} className="group block">
-            <span className="flex h-24 items-end justify-center px-1 sm:h-36 lg:h-40"><Image src={mediaUrl(item.image)} alt="" width={560} height={396} sizes="(min-width: 1024px) 180px, 33vw" className="max-h-full w-auto object-contain object-bottom" /></span>
-            <span className="board block" />
-            <span className="mt-3 block text-center font-bold group-hover:underline">{item.title}</span>
-            {item.subtitle && <span className="block text-center text-[13px] text-ink-soft">{item.subtitle}</span>}
-          </Link>
-        </li>
-      ))}
-    </ul>
   )
 }

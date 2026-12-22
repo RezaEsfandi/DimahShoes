@@ -35,13 +35,13 @@ function OrderDetail() {
         </ol>
       ) : <p className="mt-5 inline-block rounded bg-ink px-3 py-1 font-bold text-white">{ORDER_STATUS[order.status]}</p>}
       {order.status === 'pending' && (
-        <div className="mt-6 rounded-box bg-box-gum p-5"><p>این سفارش هنوز پرداخت نشده. کفش‌ها مدت کوتاهی برایتان کنار گذاشته می‌شوند و بعد به قفسه برمی‌گردند.</p>
+        <div className="mt-6 rounded-box bg-well p-5"><p>این سفارش هنوز پرداخت نشده. کفش‌ها مدت کوتاهی برایتان کنار گذاشته می‌شوند و بعد به قفسه برمی‌گردند.</p>
           <p className="mt-4 flex flex-wrap gap-3"><button type="button" onClick={() => pay.mutate()} disabled={pay.isPending} className="btn-main">پرداخت {toman(order.total)} تومان</button><button type="button" onClick={() => cancel.mutate()} disabled={cancel.isPending} className="btn underline">لغو سفارش</button></p></div>
       )}
       {order.tracking_code && <p className="mt-6">کد رهگیری پست: <b dir="ltr" className="select-all">{order.tracking_code}</b></p>}
       <div className="mt-8 grid gap-10 xl:grid-cols-[1fr_300px]">
         <ul className="divide-y divide-line border-y border-line">
-          {order.items.map((item) => <li key={item.id} className="flex items-center gap-4 py-4"><span className="relative h-20 w-20 shrink-0 rounded bg-box-blue"><Image src={mediaUrl(item.product_image)} alt="" fill sizes="80px" className="object-contain" /></span><span className="flex-1"><Link href={`/products/${item.product_slug}`} className="font-bold hover:underline">{item.product_name}</Link><span className="block text-sm text-ink-soft">{[item.size_name && `شمارهٔ ${fa(item.size_name)}`, item.color_name, `${fa(item.quantity)} جفت`].filter(Boolean).join('، ')}</span></span><span>{toman(item.subtotal)}</span></li>)}
+          {order.items.map((item) => <li key={item.id} className="flex items-center gap-4 py-4"><span className="relative h-20 w-20 shrink-0 rounded bg-well"><Image src={mediaUrl(item.product_image)} alt="" fill sizes="80px" className="object-contain" /></span><span className="flex-1"><Link href={`/products/${item.product_slug}`} className="font-bold hover:underline">{item.product_name}</Link><span className="block text-sm text-ink-soft">{[item.size_name && `شمارهٔ ${fa(item.size_name)}`, item.color_name, `${fa(item.quantity)} جفت`].filter(Boolean).join('، ')}</span></span><span>{toman(item.subtotal)}</span></li>)}
         </ul>
         <div className="space-y-6">
           <dl className="space-y-1.5">{[['جمع کفش‌ها', toman(order.subtotal)], ...(Number(order.discount) ? [['تخفیف', `${toman(order.discount)}−`]] : []), ['ارسال', Number(order.shipping_cost) ? toman(order.shipping_cost) : 'رایگان']].map(([label, value]) => <div key={label} className="flex justify-between"><dt>{label}</dt><dd>{value}</dd></div>)}<div className="flex justify-between border-t border-ink pt-2 font-bold"><dt>جمع کل</dt><dd>{toman(order.total)} تومان</dd></div></dl>

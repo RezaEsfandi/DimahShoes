@@ -6,7 +6,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useContent } from '@/app/providers'
 import { Price } from '@/components/ui/bits'
 import { errorText } from '@/lib/api'
-import { boxClass, boxFor, fa, mediaUrl, type ProductDetail, type Variant } from '@/lib/catalog'
+import { fa, mediaUrl, type ProductDetail, type Variant } from '@/lib/catalog'
 import { notify, useMySize } from '@/lib/shopper'
 import { addToCart } from '@/lib/use-cart-sync'
 import FootSizer from './FootSizer'
@@ -67,15 +67,19 @@ export default function ProductView({ product, rating }: { product: ProductDetai
   return (
     <div className="mt-5 grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
       <div className="lg:sticky lg:top-24 lg:self-start">
-        <div className={`relative overflow-hidden rounded-box ${boxClass[boxFor(product.category?.slug)]}`}>
-          <div className="relative mx-auto aspect-square max-h-[620px] max-w-[620px]">
-            {current && <Image key={current.id} src={mediaUrl(current.image)} alt={current.alt_text || product.name} fill priority sizes="(min-width: 1024px) 620px, 100vw" className="object-contain" />}
+        <div className={`relative overflow-hidden rounded-box bg-well`}>
+          <div className="zoom relative mx-auto aspect-square max-h-[620px] max-w-[620px]" onPointerMove={(event) => {
+            const box = event.currentTarget.getBoundingClientRect()
+            event.currentTarget.style.setProperty('--x', `${((event.clientX - box.left) / box.width) * 100}%`)
+            event.currentTarget.style.setProperty('--y', `${((event.clientY - box.top) / box.height) * 100}%`)
+          }}>
+            {current && <Image key={current.id} src={mediaUrl(current.image)} alt={current.alt_text || product.name} fill priority sizes="(min-width: 1024px) 620px, 100vw" className="fade-on object-contain mix-blend-multiply" />}
           </div>
           <WishButton productId={product.id} name={product.name} className="absolute end-3 top-3" />
         </div>
         {pictures.length > 1 && (
           <ul className="mt-3 flex gap-2.5">
-            {pictures.map((picture, index) => <li key={picture.id}><button type="button" onClick={() => setShot(index)} aria-label={picture.alt_text || `تصویر ${fa(index + 1)}`} aria-pressed={index === shot} className={`relative block h-[74px] w-[74px] overflow-hidden rounded ${boxClass[boxFor(product.category?.slug)]} ${index === shot ? 'ring-2 ring-ink ring-offset-2 ring-offset-page' : 'opacity-80 hover:opacity-100'}`}><Image src={mediaUrl(picture.image)} alt="" fill sizes="74px" className="object-contain" /></button></li>)}
+            {pictures.map((picture, index) => <li key={picture.id}><button type="button" onClick={() => setShot(index)} aria-label={picture.alt_text || `تصویر ${fa(index + 1)}`} aria-pressed={index === shot} className={`relative block h-[74px] w-[74px] overflow-hidden rounded bg-well ${index === shot ? 'ring-2 ring-ink ring-offset-2 ring-offset-page' : 'opacity-80 hover:opacity-100'}`}><Image src={mediaUrl(picture.image)} alt="" fill sizes="74px" className="object-contain mix-blend-multiply" /></button></li>)}
           </ul>
         )}
       </div>
@@ -103,7 +107,7 @@ export default function ProductView({ product, rating }: { product: ProductDetai
         {sizes.length > 0 && (
           <fieldset ref={run} className="mt-7" aria-describedby="size-note">
             <legend className="font-bold">شماره{size && <>: <span className="font-normal">{fa(size)}</span></>}</legend>
-            <div className={`mt-2.5 flex border-t-[3px] bg-gum ${asked && !ready ? 'border-anar outline outline-2 outline-anar' : 'border-ink'}`}>
+            <div className={`mt-2.5 flex border-t-2 bg-well ${asked && !ready ? 'border-anar outline outline-2 outline-anar' : 'border-ink'}`}>
               {sizes.map((item) => {
                 const available = inStock(find(item.name, colorId))
                 return (

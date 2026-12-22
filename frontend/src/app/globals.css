@@ -1,5 +1,4 @@
-@import '@fontsource/lalezar/arabic-400.css';
-@import '@fontsource/lalezar/latin-400.css';
+@import '@fontsource-variable/markazi-text/wght.css';
 @import '@fontsource-variable/vazirmatn/wght.css';
 
 @tailwind base;
@@ -9,8 +8,8 @@
 @layer base {
   html { scroll-behavior: smooth; scroll-padding-top: 7rem; }
   body { @apply bg-page font-sans text-[15px] leading-7 text-ink antialiased; overflow-x: clip; }
-  ::selection { background: #d9a24a; color: #2a171c; }
-  :focus-visible { outline: 3px solid #23344f; outline-offset: 2px; }
+  ::selection { background: #c8ad7c; color: #211a1c; }
+  :focus-visible { outline: 3px solid #1f2d40; outline-offset: 2px; }
   h1, h2, h3 { text-wrap: balance; }
   button { @apply cursor-pointer disabled:cursor-not-allowed; }
   summary { cursor: pointer; list-style: none; }
@@ -20,17 +19,13 @@
 
 @layer components {
   .shop { @apply mx-auto w-full max-w-shop px-4 sm:px-6 lg:px-8; }
-  /* Lalezar sits high in its line box; the tight leading keeps it on the baseline grid. */
-  .sign { @apply font-sign font-normal leading-[1.15]; }
+  .sign { @apply font-sign font-semibold leading-[1.1]; }
   .btn { @apply inline-flex min-h-[46px] items-center justify-center gap-2 rounded px-5 text-[15px] font-bold transition-colors disabled:opacity-45; }
   .btn-main { @apply btn bg-oxblood text-white hover:bg-oxblood-deep; }
   .btn-line { @apply btn border border-ink/70 hover:bg-ink hover:text-white; }
-  .link { @apply font-bold underline decoration-gum decoration-2 underline-offset-[6px] hover:decoration-oxblood; }
+  .link { @apply font-bold underline decoration-brass decoration-2 underline-offset-[6px] hover:decoration-oxblood; }
   .field { @apply block w-full rounded border border-ink/40 bg-white px-3 text-[15px] outline-none placeholder:text-ink-soft/70 focus:border-navy focus:ring-2 focus:ring-navy/25; min-height: 46px; }
   textarea.field { @apply py-2.5; }
-
-  /* A shelf: a board with a lit top and a shaded front edge. Shoes stand on it. */
-  .board { height: 13px; background: linear-gradient(#e3b468 0 3px, #d9a24a 3px 9px, #a87527 9px); }
 
   /* The ruler: eleven sizes, half ticks between them. */
   .ruler-tick::before, .ruler-tick::after { content: ''; position: absolute; top: 0; width: 1.5px; background: currentColor; }
@@ -43,12 +38,53 @@
   .no-bar::-webkit-scrollbar { display: none; }
 }
 
-@keyframes step-on { from { transform: translateY(-22px) rotate(-2deg); } 70% { transform: translateY(2px); } to { transform: none; } }
-.step-on { animation: step-on 0.55s cubic-bezier(0.3, 0.8, 0.4, 1) both; transform-origin: 20% 100%; }
+/* The showcase wall takes its colour from the shoe standing in front of it. */
+@property --tone { syntax: '<color>'; inherits: true; initial-value: #8a8a8a; }
+.showcase { --wall: color-mix(in oklab, var(--tone) 27%, #eff1f1); background: var(--wall); transition: --tone 0.7s ease; }
+.wall-flood { flood-color: var(--wall); }
+.on-wall { filter: url(#on-wall); }
+.numeral { font-size: clamp(280px, 40vw, 600px); line-height: 0.6; color: color-mix(in oklab, var(--tone) 46%, #dfe3e2); transform: translateY(-46%); animation: numeral 0.6s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes numeral { from { transform: translateY(calc(-46% + var(--from) * 22%)); opacity: 0; } }
+
+/* Shoes face left, so they arrive from the right in three short steps and leave to the left. */
+@keyframes walk-on {
+  0% { transform: translateX(calc(var(--from) * 62%)); opacity: 0; }
+  20% { transform: translate(calc(var(--from) * 40%), -3.5%) rotate(2deg); opacity: 1; }
+  38% { transform: translateX(calc(var(--from) * 24%)); }
+  58% { transform: translate(calc(var(--from) * 11%), -2.5%) rotate(1.4deg); }
+  76% { transform: translateX(calc(var(--from) * 3%)); }
+  88% { transform: translate(calc(var(--from) * 1%), -1%); }
+  100% { transform: none; }
+}
+@keyframes walk-off { to { transform: translateX(calc(var(--from) * -58%)); opacity: 0; } }
+@keyframes fade-on { from { opacity: 0; } }
+@keyframes fade-off { to { opacity: 0; } }
+.walk-on { animation: walk-on 0.95s ease-out both; }
+.walk-off { animation: walk-off 0.5s ease-in both; }
+.fade-on { animation: fade-on 0.3s ease-out; }
+.fade-off { animation: fade-off 0.3s ease-out both; }
 @keyframes rise { from { transform: translateY(12px); opacity: 0; } }
 .rise { animation: rise 0.2s ease-out; }
+@keyframes pop { 40% { transform: scale(1.35); } }
+.pop { animation: pop 0.35s ease-out; }
+
+@media (hover: hover) and (pointer: fine) {
+  .zoom { cursor: zoom-in; }
+  .zoom img { transition: transform 0.25s ease-out; transform-origin: var(--x, 50%) var(--y, 50%); }
+  .zoom:hover img { transform: scale(1.9); }
+}
+
+.eyelet { width: 22px; height: 22px; border-radius: 50%; border: 6px solid #c8ad7c; background: #211a1c; box-shadow: inset 0 0 0 1px #8d7549; }
+.lace path, .bow path { fill: none; stroke: #5e1a27; stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.lace .over { stroke: #fff; stroke-width: 12; }
+.bow path { stroke-width: 5; }
+@supports (animation-timeline: view()) {
+  @keyframes lace-up { from { clip-path: inset(-10px -12px 110% -12px); } to { clip-path: inset(-10px -12px -12px -12px); } }
+  .lace, .bow { animation: lace-up linear both; animation-timeline: view(); animation-range: cover 18% cover 48%; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .lace, .bow { animation: none !important; }
 }

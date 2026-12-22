@@ -15,7 +15,6 @@ export default function Footer() {
   const year = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric' }).format(new Date()).replace(/[^\u06f0-\u06f9]/g, '')
   return (
     <footer className="mt-24 bg-ink text-white">
-      <div className="board" />
       <div className="shop grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_.7fr_.7fr_1.4fr]">
         <div>
           <p className="sign text-5xl">{brand.name}</p>
@@ -53,11 +52,11 @@ function Newsletter({ title, text }: { title: string; text: string }) {
     <div>
       <h2 className="font-bold">{title}</h2>
       <p className="mt-2 text-sm text-white/80">{text}</p>
-      {state === 'done' ? <p role="status" className="mt-4 font-bold text-gum">ثبت شد. خبرتان می‌کنیم.</p> : (
+      {state === 'done' ? <p role="status" className="mt-4 font-bold text-brass">ثبت شد. خبرتان می‌کنیم.</p> : (
         <form onSubmit={submit} className="mt-4 flex gap-2">
           <label htmlFor="newsletter" className="sr-only">ایمیل</label>
           <input id="newsletter" name="email" type="email" required dir="ltr" autoComplete="email" placeholder="name@example.com" className="field min-w-0 text-ink" />
-          <button type="submit" disabled={state === 'busy'} className="btn shrink-0 bg-gum text-ink hover:bg-white">خبرم کن</button>
+          <button type="submit" disabled={state === 'busy'} className="btn shrink-0 bg-brass text-ink hover:bg-white">خبرم کن</button>
         </form>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-[#f3a8b4]">{error}</p>}

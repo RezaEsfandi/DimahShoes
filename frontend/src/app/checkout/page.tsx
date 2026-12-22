@@ -97,7 +97,7 @@ function Checkout() {
           <section><label htmlFor="notes" className="text-xl font-bold">چیزی هست که باید بدانیم؟</label><textarea id="notes" value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={500} rows={3} placeholder="اختیاری؛ مثلاً زنگ واحد خراب است، تماس بگیرید." className="field mt-3" /></section>
         </div>
 
-        <aside className="self-start rounded-box border-t-[10px] border-gum bg-white p-5 lg:sticky lg:top-24">
+        <aside className="self-start rounded-box border-t-[10px] border-brass bg-white p-5 lg:sticky lg:top-24">
           <ul className="space-y-2 text-sm">{lines.map((line) => <li key={line.variantId} className="flex justify-between gap-3"><span>{line.name}{line.size && `، ${fa(line.size)}`}{line.color && `، ${line.color}`}{line.quantity > 1 && ` × ${fa(line.quantity)}`}</span><span className="shrink-0">{toman(line.price * line.quantity)}</span></li>)}</ul>
           <form className="mt-4 flex gap-2 border-t border-line pt-4" onSubmit={(event) => { event.preventDefault(); applyCoupon.mutate() }}>
             <label htmlFor="coupon" className="sr-only">کد تخفیف</label><input id="coupon" value={code} onChange={(event) => setCode(event.target.value)} maxLength={50} dir="auto" placeholder="کد تخفیف" className="field min-w-0" /><button type="submit" disabled={!code.trim() || applyCoupon.isPending} className="btn-line shrink-0">ثبت</button>

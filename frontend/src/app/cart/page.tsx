@@ -34,7 +34,7 @@ export default function CartPage() {
         <ul className="divide-y divide-line border-y border-line">
           {lines.map((line) => (
             <li key={line.variantId} className={`grid grid-cols-[92px_1fr] gap-4 py-5 sm:grid-cols-[120px_1fr_auto] sm:gap-6 ${busy === line.variantId ? 'opacity-50' : ''}`}>
-              <Link href={`/products/${line.slug}`} tabIndex={-1} aria-hidden="true" className="relative aspect-square rounded-box bg-box-blue"><Image src={line.image} alt="" fill sizes="120px" className="object-contain" /></Link>
+              <Link href={`/products/${line.slug}`} tabIndex={-1} aria-hidden="true" className="relative aspect-square rounded-box bg-well"><Image src={line.image} alt="" fill sizes="120px" className="object-contain" /></Link>
               <div>
                 <h2 className="text-lg font-bold"><Link href={`/products/${line.slug}`} className="hover:underline">{line.name}</Link></h2>
                 <p className="text-ink-soft">{[line.size && `شمارهٔ ${fa(line.size)}`, line.color].filter(Boolean).join('، ')}</p>
@@ -51,7 +51,7 @@ export default function CartPage() {
             </li>
           ))}
         </ul>
-        <aside className="self-start rounded-box border-t-[10px] border-gum bg-white p-5 lg:sticky lg:top-24">
+        <aside className="self-start rounded-box border-t-[10px] border-brass bg-white p-5 lg:sticky lg:top-24">
           <p className="flex justify-between"><span>{fa(cartCount(lines))} جفت کفش</span><b>{toman(cartTotal(lines))} تومان</b></p>
           <p className="mt-2 text-sm text-ink-soft">هزینهٔ ارسال را در مرحلهٔ بعد، پیش از پرداخت می‌بینید.</p>
           <Link href="/checkout" className="btn-main mt-5 min-h-[52px] w-full text-[17px]">ادامه و ثبت نشانی</Link>

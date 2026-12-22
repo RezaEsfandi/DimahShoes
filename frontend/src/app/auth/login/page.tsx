@@ -66,14 +66,14 @@ function Login() {
         ) : (
           <form onSubmit={verify} className="mt-3" noValidate>
             <p className="mb-6">کد شش‌رقمی را به {fa(mobile)} فرستادیم. <button type="button" onClick={() => { setStep('mobile'); setError('') }} className="underline">تغییر شماره</button></p>
-            {demoCode && <p className="mb-4 rounded bg-box-gum px-3 py-2 text-sm">حالت آزمایشی: پیامکی فرستاده نشده و کد <b dir="ltr">{fa(demoCode)}</b> است.</p>}
+            {demoCode && <p className="mb-4 rounded bg-well px-3 py-2 text-sm">حالت آزمایشی: پیامکی فرستاده نشده و کد <b dir="ltr">{fa(demoCode)}</b> است.</p>}
             <Field id="login-code" label="کد" value={fa(code)} onChange={(event) => { setCode(ascii(event.target.value).replace(/\D/g, '').slice(0, 6)); setError('') }} inputMode="numeric" autoComplete="one-time-code" dir="ltr" style={{ fontSize: 24, textAlign: 'center' }} error={error} autoFocus />
             <button type="submit" disabled={busy} className="btn-main mt-5 min-h-[52px] w-full">{busy ? 'در حال بررسی…' : 'ورود'}</button>
             <p className="mt-4 text-center text-sm">{wait > 0 ? `تا ${fa(wait)} ثانیهٔ دیگر می‌توانید کد تازه بگیرید.` : <button type="button" onClick={() => send()} disabled={busy} className="underline">کد تازه بفرست</button>}</p>
           </form>
         )}
       </div>
-      <div className="hidden items-end rounded-box bg-box-blue lg:flex"><Image src="/images/storefront/boxes.webp" alt="" width={1400} height={1000} className="w-full" /></div>
+      <div className="hidden items-end rounded-box bg-well lg:flex"><Image src="/images/storefront/boxes.webp" alt="" width={1400} height={1000} className="w-full" /></div>
     </div>
   )
 }
