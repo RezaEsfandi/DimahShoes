@@ -1,0 +1,36 @@
+{
+	email {$ACME_EMAIL}
+	admin off
+}
+
+# Replace forwarding headers; Caddy generates X-Forwarded-For from the peer
+# and ignores supplied values by default. No trusted_proxies are enabled:
+# this edge receives public traffic directly, never behind another proxy/CDN.
+(public_headers) {
+	header_up Host {http.request.hostport}
+	header_up X-Forwarded-Proto https
+	header_up -X-Forwarded-Host
+	header_up -X-Forwarded-Port
+	header_up -Forwarded
+	header_up -X-Real-IP
+}
+
+{$STORE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy frontend:3000 {
+		import public_headers
+	}
+}
+
+{$API_DOMAIN} {
+	reverse_proxy api-gateway:8081 {
+		import public_headers
+	}
+}
+
+{$ADMIN_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy admin:80 {
+		import public_headers
+	}
+}
