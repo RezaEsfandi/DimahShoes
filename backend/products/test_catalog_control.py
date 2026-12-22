@@ -47,12 +47,28 @@ class CatalogControlTests(TestCase):
         self.assertEqual(result.data['results'][0]['id'], self.product.pk)
 
     def test_taxonomy_generated_slug_conflicts_are_validation_errors(self):
-        for resource, name in [('categories', 'Shoes'), ('brands', 'Duplicate')]:
-            if resource == 'brands':
-                self.client.post('/api/v1/admin/brands/', {'name': name}, format='json')
-            result = self.client.post(f'/api/v1/admin/{resource}/', {'name': name}, format='json')
-            self.assertEqual(result.status_code, 400)
-            self.assertIn('slug', result.data)
+        self.client.post('/api/v1/admin/brands/', {'name': 'Duplicate'}, format='json')
+        result = self.client.post('/api/v1/admin/brands/', {'name': 'Duplicate'}, format='json')
+        self.assertEqual(result.status_code, 400)
+        self.assertIn('slug', result.data)
+
+    def test_same_category_name_in_another_department_gets_its_own_address(self):
+        slugs = [self.client.post('/api/v1/admin/categories/', {'name': 'Shoes'}, format='json').data['slug'] for _ in range(2)]
+        self.assertEqual(slugs, ['shoes-2', 'shoes-3'])
+        taken = self.client.post('/api/v1/admin/categories/', {'name': 'Other', 'slug': 'shoes'}, format='json')
+        self.assertEqual(taken.status_code, 400)
+
+    def test_reorder_stores_siblings_and_rejects_anything_else(self):
+        first, second, child = (Category.objects.create(name=n, slug=n, parent=p)
+                                for n, p in (('a', None), ('b', None), ('c', self.category)))
+        url = '/api/v1/admin/categories/reorder/'
+        order = [second.pk, self.category.pk, first.pk]
+        self.assertEqual(self.client.post(url, {'ids': order}, format='json').status_code, 204)
+        self.assertEqual(list(Category.objects.filter(parent=None).order_by('order').values_list('pk', flat=True)), order)
+        for bad in ([first.pk, child.pk], [first.pk, first.pk], [999999], [], 'x', [True]):
+            self.assertEqual(self.client.post(url, {'ids': bad}, format='json').status_code, 400, bad)
+        self.client.force_authenticate(None)
+        self.assertIn(self.client.post(url, {'ids': order}, format='json').status_code, (401, 403))
 
     def test_taxonomy_artwork_upload_has_a_size_limit(self):
         data = io.BytesIO()

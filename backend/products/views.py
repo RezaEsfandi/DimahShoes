@@ -3,6 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly, IsAdminUser
 from django_filters.rest_framework import DjangoFilterBackend
+from django.db import transaction
 from django.db.models import Count, F, Max, Q, Sum, Prefetch
 from .models import (
     Category, Brand, Product, ProductImage, ProductVariant,
@@ -49,6 +50,21 @@ class AdminCategoryViewSet(ProtectedDeleteMixin, viewsets.ModelViewSet):
     search_fields = ['name', 'description']
     ordering_fields = ['order', 'name', 'created_at']
     ordering = ['order', 'name']
+
+    @action(detail=False, methods=['post'])
+    def reorder(self, request):
+        """Store the order of sibling categories exactly as the panel shows them."""
+        ids = request.data.get('ids')
+        if not isinstance(ids, list) or not ids or any(type(pk) is not int for pk in ids) or len(set(ids)) != len(ids):
+            return Response({'ids': ['Send a list of distinct category ids.']}, status=400)
+        with transaction.atomic():
+            rows = {row.pk: row for row in Category.objects.select_for_update().filter(pk__in=ids)}
+            if len(rows) != len(ids) or len({row.parent_id for row in rows.values()}) != 1:
+                return Response({'ids': ['Categories must exist and share one parent.']}, status=400)
+            for position, pk in enumerate(ids):
+                rows[pk].order = position
+            Category.objects.bulk_update(rows.values(), ['order'])
+        return Response(status=204)
 
 
 class BrandViewSet(viewsets.ReadOnlyModelViewSet):

@@ -1,12 +1,24 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react'
 import { apiClient } from '../utils/api'
 
 type Category = { id: number; name: string; slug: string; description: string; parent: { id: number; name: string } | null; icon: string | null; order: number; is_active: boolean; products_count: number }
 const empty = { name: '', slug: '', description: '', parent_id: '', order: 0, is_active: true }
+const digits = (value: number) => value.toLocaleString('fa-IR')
+
+function reason(error: any): string {
+  const data = error.response?.data
+  if (error.response?.status === 409) return 'در این دسته یا زیردسته‌هایش کفش هست. اول کفش‌ها را به دستهٔ دیگری ببرید، یا دسته را پنهان کنید.'
+  if (data?.slug) return 'این نشانی را دستهٔ دیگری دارد. نشانی دیگری بنویسید یا خانه را خالی بگذارید.'
+  if (data?.parent_id) return 'یک دسته نمی‌تواند زیرمجموعهٔ خودش باشد.'
+  if (data?.icon) return 'تصویر پذیرفته نشد. فایل PNG، JPG یا WebP تا ۱۰ مگابایت بگذارید.'
+  return 'انجام نشد. اتصال را بررسی کنید و دوباره امتحان کنید.'
+}
 
 export default function Categories() {
   const [items, setItems] = useState<Category[]>([])
+  const [ready, setReady] = useState(false)
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<Category | null>(null)
   const [open, setOpen] = useState(false)
@@ -14,7 +26,9 @@ export default function Categories() {
   const [artwork, setArtwork] = useState<File | null>(null)
   const [removeArtwork, setRemoveArtwork] = useState(false)
   const [error, setError] = useState('')
+  const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
+
   const load = async () => {
     let page = 1, all: Category[] = []
     while (true) {
@@ -23,13 +37,17 @@ export default function Categories() {
       if (!data.next) break
       page += 1
     }
-    setItems(all)
+    setItems(all); setReady(true)
   }
-  useEffect(() => { load().catch(() => setError('بارگذاری دسته‌بندی‌ها انجام نشد.')) }, [])
-  const edit = (category: Category | null) => {
-    setEditing(category); setForm(category ? { name: category.name, slug: category.slug, description: category.description,
-      parent_id: String(category.parent?.id || ''), order: category.order, is_active: category.is_active } : empty)
-    setArtwork(null); setRemoveArtwork(false); setError(''); setOpen(true)
+  useEffect(() => { load().catch(() => setError('دسته‌ها بارگذاری نشد. صفحه را تازه کنید.')) }, [])
+
+  const siblings = (parentId: number | null) => items.filter(item => (item.parent?.id ?? null) === parentId).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'fa'))
+  const total = (item: Category): number => siblings(item.id).reduce((sum, child) => sum + total(child), item.products_count)
+  const show = (category: Category | null, parentId: number | null = null) => {
+    setEditing(category)
+    setForm(category ? { name: category.name, slug: category.slug, description: category.description, parent_id: String(category.parent?.id || ''), order: category.order, is_active: category.is_active }
+      : { ...empty, parent_id: String(parentId ?? ''), order: Math.max(-1, ...siblings(parentId).map(item => item.order)) + 1 })
+    setArtwork(null); setRemoveArtwork(false); setFormError(''); setOpen(true)
   }
   // A descendant cannot become the parent of its ancestor.
   const descendants = new Set<number>()
@@ -38,47 +56,91 @@ export default function Categories() {
     let changed = true
     while (changed) { changed = false; items.forEach(item => { if (item.parent && descendants.has(item.parent.id) && !descendants.has(item.id)) { descendants.add(item.id); changed = true } }) }
   }
+
+  const run = async (work: () => Promise<unknown>, fail = setError) => {
+    setBusy(true); setError(''); setFormError('')
+    try { await work(); await load(); return true } catch (cause) { fail(reason(cause)); return false } finally { setBusy(false) }
+  }
   const save = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true); setError('')
-    try {
-      const values = { ...form, parent_id: form.parent_id ? Number(form.parent_id) : null }
-      const data: any = artwork ? new FormData() : { ...values, ...(removeArtwork ? { icon: null } : {}) }
-      if (artwork) { Object.entries(values).forEach(([key, value]) => { if (key !== 'slug' || value) data.append(key, value === null ? '' : String(value)) }); data.append('icon', artwork) }
-      else if (!data.slug) delete data.slug
-      if (editing) await apiClient.patch(`/admin/categories/${editing.id}/`, data)
-      else await apiClient.post('/admin/categories/', data)
-      setOpen(false); await load()
-    } catch (e: any) { setError(e.response?.data ? `ذخیره انجام نشد: ${JSON.stringify(e.response.data)}` : 'ذخیره انجام نشد.') }
-    finally { setBusy(false) }
+    e.preventDefault()
+    const values = { ...form, parent_id: form.parent_id ? Number(form.parent_id) : null }
+    const data: any = artwork ? new FormData() : { ...values, ...(removeArtwork ? { icon: null } : {}) }
+    if (artwork) { Object.entries(values).forEach(([key, value]) => { if (key !== 'slug' || value) data.append(key, value === null ? '' : String(value)) }); data.append('icon', artwork) }
+    else if (!data.slug) delete data.slug
+    if (await run(() => editing ? apiClient.patch(`/admin/categories/${editing.id}/`, data) : apiClient.post('/admin/categories/', data), setFormError)) setOpen(false)
   }
-  const remove = async (item: Category) => {
-    if (!confirm(`دسته‌بندی «${item.name}» حذف شود؟`)) return
-    setError(''); setBusy(true)
-    try { await apiClient.delete(`/admin/categories/${item.id}/`); await load() }
-    catch (e: any) { setError(e.response?.status === 409 ? 'این دسته یا زیرمجموعه آن در محصول استفاده شده است. آن را غیرفعال کنید.' : 'حذف انجام نشد.') }
-    finally { setBusy(false) }
+  const remove = (item: Category) => {
+    const children = siblings(item.id).length
+    if (confirm(`دستهٔ «${item.name}»${children ? ` و ${digits(children)} زیردسته‌اش` : ''} برای همیشه حذف شود؟`)) void run(() => apiClient.delete(`/admin/categories/${item.id}/`))
   }
-  const filtered = items.filter(item => `${item.name} ${item.slug} ${item.description}`.toLowerCase().includes(search.toLowerCase()))
+  const toggle = (item: Category) => {
+    if (item.is_active && !confirm(`«${item.name}» از فروشگاه پنهان شود؟ کفش‌های داخلش هم تا وقتی پنهان است دیده نمی‌شوند.`)) return
+    void run(() => apiClient.patch(`/admin/categories/${item.id}/`, { is_active: !item.is_active }))
+  }
+  const move = (item: Category, step: 1 | -1) => {
+    const ids = siblings(item.parent?.id ?? null).map(row => row.id)
+    const at = ids.indexOf(item.id)
+    ;[ids[at], ids[at + step]] = [ids[at + step], ids[at]]
+    void run(() => apiClient.post('/admin/categories/reorder/', { ids }))
+  }
+
+  const term = search.trim().toLowerCase()
+  const matches = (item: Category): boolean => !term || `${item.name} ${item.slug} ${item.description}`.toLowerCase().includes(term) || siblings(item.id).some(matches)
+
+  const row = (item: Category, depth: number, hidden: boolean): React.ReactNode => {
+    const group = siblings(item.parent?.id ?? null)
+    const at = group.indexOf(item)
+    const off = hidden || !item.is_active
+    return <li key={item.id}>
+      <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-gray-100 px-4 py-3 ${depth ? '' : 'bg-gray-50'}`} style={{ paddingInlineStart: 16 + depth * 28 }}>
+        <div className={`flex min-w-[220px] flex-1 items-center gap-3 ${off ? 'opacity-50' : ''}`}>
+          {depth > 0 && <span className="grid h-14 w-20 shrink-0 place-items-center overflow-hidden rounded bg-gray-100 text-center text-[11px] leading-4 text-gray-500">{item.icon ? <img src={item.icon} alt="" className="h-full w-full object-contain p-1" /> : 'عکس کفش دسته'}</span>}
+          <div>
+            <p className={depth ? 'font-semibold' : 'text-lg font-bold'}>{item.name}{!item.is_active && <span className="ms-2 rounded bg-gray-200 px-2 py-0.5 text-xs font-normal">پنهان</span>}</p>
+            {item.description && <p className="text-sm text-gray-500">{item.description}</p>}
+            <Link to={`/products?category=${item.id}`} className="text-sm text-primary-700 hover:underline">{digits(total(item))} کفش</Link>
+          </div>
+        </div>
+        <div className="flex items-center gap-1">
+          {depth === 0 && <button type="button" onClick={() => show(null, item.id)} className="me-2 flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm hover:border-primary-600"><Plus className="h-4 w-4" />زیردسته</button>}
+          {([['بالا بردن', ArrowUp, () => move(item, -1), at === 0 || !!term], ['پایین بردن', ArrowDown, () => move(item, 1), at === group.length - 1 || !!term],
+            [item.is_active ? 'پنهان کردن' : 'نمایش دادن', item.is_active ? Eye : EyeOff, () => toggle(item), false], ['ویرایش', Pencil, () => show(item), false], ['حذف', Trash2, () => remove(item), false]] as const)
+            .map(([label, Icon, act, disabled]) => <button key={label} type="button" title={label} aria-label={`${label} دسته ${item.name}`} disabled={busy || disabled} onClick={act} className={`rounded-lg p-2 disabled:opacity-25 ${label === 'حذف' ? 'text-red-700 hover:bg-red-50' : 'text-gray-600 hover:bg-gray-200'}`}><Icon className="h-[18px] w-[18px]" /></button>)}
+        </div>
+      </div>
+      {siblings(item.id).some(matches) && <ul>{siblings(item.id).filter(matches).map(child => row(child, depth + 1, off))}</ul>}
+    </li>
+  }
+
+  const roots = siblings(null).filter(matches)
   return <div className="space-y-6 p-6">
-    <div className="flex items-center justify-between"><h1 className="text-3xl font-bold">مدیریت دسته‌بندی‌ها</h1><button className="btn-primary" onClick={() => edit(null)}>افزودن دسته‌بندی جدید</button></div>
-    {error && <p role="alert" className="text-red-700">{error}</p>}
-    <label className="block dashboard-card">جستجو در همه دسته‌بندی‌ها<input className="mt-2 block w-full rounded-lg border p-3" placeholder="جستجو در دسته‌بندی‌ها..." value={search} onChange={e => setSearch(e.target.value)} /></label>
-    <p className="text-sm text-gray-600">{items.length} دسته‌بندی · {items.filter(item => item.is_active).length} فعال</p>
-    <div className="dashboard-card overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b"><th className="p-3 text-right">دسته‌بندی</th><th>والد</th><th>ترتیب</th><th>محصولات</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
-      {filtered.map(item => <tr key={item.id} className="border-b"><td className="flex items-center gap-3 p-3">{item.icon && <img src={item.icon} alt={item.name} className="h-12 w-12 rounded object-cover" />}<div><Link to={`/products?category=${item.id}`} className="font-semibold">{item.name}</Link><p className="text-gray-500">{item.slug}</p><p>{item.description}</p></div></td><td className="text-center">{item.parent?.name || 'دسته اصلی'}</td><td className="text-center">{item.order}</td><td className="text-center">{item.products_count}</td><td className="text-center">{item.is_active ? 'فعال' : 'غیرفعال'}</td><td><div className="flex justify-center gap-3"><button aria-label={`ویرایش دسته ${item.name}`} onClick={() => edit(item)} className="text-blue-700">ویرایش</button><button disabled={busy} onClick={() => void remove(item)} className="text-red-700">حذف</button></div></td></tr>)}
-    </tbody></table>{!filtered.length && <p className="p-6 text-center">دسته‌بندی یافت نشد.</p>}</div>
-    {open && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><form onSubmit={save} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-xl bg-white p-6">
-      <h2 className="text-xl font-bold">{editing ? 'ویرایش دسته‌بندی' : 'افزودن دسته‌بندی جدید'}</h2>
-      <label className="block">نام دسته‌بندی<input required maxLength={100} className="block w-full rounded-lg border p-2" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
-      <label className="block">نشانی دسته<input aria-label="نشانی دسته" maxLength={50} className="block w-full rounded-lg border p-2" value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })} placeholder="در صورت خالی بودن از نام ساخته می‌شود" /></label>
-      <label className="block">توضیحات<textarea className="block w-full rounded-lg border p-2" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
-      <label className="block">دسته‌بندی والد<select aria-label="دسته‌بندی والد" className="block w-full rounded-lg border p-2" value={form.parent_id} onChange={e => setForm({ ...form, parent_id: e.target.value })}><option value="">دسته اصلی</option>{items.filter(item => !descendants.has(item.id)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <label className="block">ترتیب دسته<input aria-label="ترتیب دسته" type="number" required className="block w-full rounded-lg border p-2" value={form.order} onChange={e => setForm({ ...form, order: Number(e.target.value) })} /></label>
-      {editing?.icon && <img src={editing.icon} alt={editing.name} className="h-24 rounded" />}
-      <label className="block">تصویر دسته<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => { setArtwork(e.target.files?.[0] || null); setRemoveArtwork(false) }} className="block" /></label>
-      {editing?.icon && <label className="flex gap-2"><input type="checkbox" checked={removeArtwork} onChange={e => { setRemoveArtwork(e.target.checked); setArtwork(null) }} />حذف تصویر فعلی</label>}
-      <label className="flex gap-2"><input type="checkbox" checked={form.is_active} onChange={e => setForm({ ...form, is_active: e.target.checked })} />دسته‌بندی فعال باشد</label>
-      <div className="flex gap-3"><button disabled={busy} className="btn-primary">{editing ? 'ذخیره تغییرات' : 'افزودن دسته‌بندی'}</button><button type="button" onClick={() => setOpen(false)} className="btn-secondary">انصراف</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <div><h1 className="text-3xl font-bold">دسته‌ها</h1><p className="mt-1 text-gray-600">همین دسته‌ها با همین ترتیب در منو، صفحهٔ اول و فیلترهای فروشگاه دیده می‌شوند.</p></div>
+      <button type="button" className="btn-primary flex items-center gap-2" onClick={() => show(null)}><Plus className="h-5 w-5" />دستهٔ اصلی تازه</button>
+    </div>
+    {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
+    <label className="block max-w-md text-sm">جست‌وجوی دسته<input type="search" className="mt-1 block w-full rounded-lg border p-2.5" value={search} onChange={e => setSearch(e.target.value)} /></label>
+    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+      <ul className="-mt-px">{roots.map(item => row(item, 0, false))}</ul>
+      {!roots.length && <p className="p-8 text-center text-gray-600">{!ready ? 'در حال بارگذاری…' : term ? 'دسته‌ای با این نام نیست.' : 'هنوز دسته‌ای نساخته‌اید. با «دستهٔ اصلی تازه» شروع کنید؛ مثلاً زنانه.'}</p>}
+    </div>
+    {open && <div className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-black/50 p-4" onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}><form onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="category-form" className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-xl bg-white p-6">
+      <h2 id="category-form" className="text-xl font-bold">{editing ? `ویرایش «${editing.name}»` : form.parent_id ? 'زیردستهٔ تازه' : 'دستهٔ اصلی تازه'}</h2>
+      {formError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{formError}</p>}
+      <label className="block">نام دسته<input autoFocus required maxLength={100} className="mt-1 block w-full rounded-lg border p-2" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+      <label className="block">دسته‌بندی والد<select aria-label="دسته‌بندی والد" className="mt-1 block w-full rounded-lg border p-2" value={form.parent_id} onChange={e => setForm({ ...form, parent_id: e.target.value })}><option value="">هیچ؛ خودش دستهٔ اصلی است</option>{items.filter(item => !descendants.has(item.id) && (!item.parent || String(item.id) === form.parent_id)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label className="block">یک خط توضیح<textarea rows={2} className="mt-1 block w-full rounded-lg border p-2" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /><span className="text-sm text-gray-500">در صفحهٔ اول، زیر نام دسته می‌آید.</span></label>
+      <div className="flex items-end gap-4">
+        {editing?.icon && !removeArtwork && !artwork && <img src={editing.icon} alt="" className="h-20 w-28 rounded bg-gray-100 object-contain p-1" />}
+        <label className="block">تصویر دسته<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { setArtwork(e.target.files?.[0] || null); setRemoveArtwork(false) }} className="mt-1 block text-sm" /><span className="text-sm text-gray-500">اگر نگذارید، عکس یکی از کفش‌های همین دسته می‌آید.</span></label>
+      </div>
+      {editing?.icon && <label className="flex gap-2"><input type="checkbox" checked={removeArtwork} onChange={e => { setRemoveArtwork(e.target.checked); setArtwork(null) }} />تصویر فعلی را بردار</label>}
+      <label className="flex gap-2"><input type="checkbox" checked={form.is_active} onChange={e => setForm({ ...form, is_active: e.target.checked })} />در فروشگاه دیده شود</label>
+      <details><summary className="cursor-pointer text-sm text-gray-600">نشانی و ترتیب</summary><div className="mt-3 grid gap-4 sm:grid-cols-2">
+        <label className="block text-sm">نشانی دسته<input aria-label="نشانی دسته" dir="ltr" maxLength={50} className="mt-1 block w-full rounded-lg border p-2" value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })} /><span className="text-gray-500">خالی باشد، از نام ساخته می‌شود.</span></label>
+        <label className="block text-sm">ترتیب دسته<input aria-label="ترتیب دسته" type="number" required className="mt-1 block w-full rounded-lg border p-2" value={form.order} onChange={e => setForm({ ...form, order: Number(e.target.value) })} /></label>
+      </div></details>
+      <div className="flex gap-3"><button disabled={busy} className="btn-primary">{editing ? 'ذخیره تغییرات' : 'ساختن دسته'}</button><button type="button" onClick={() => setOpen(false)} className="btn-secondary">انصراف</button></div>
     </form></div>}
   </div>
 }

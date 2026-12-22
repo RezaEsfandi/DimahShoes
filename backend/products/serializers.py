@@ -3,6 +3,7 @@ from .models import (
     Category, Brand, Product, ProductImage,
     Size, Color, ProductVariant, StockReservation, Wishlist
 )
+from .queries import public_products
 import json
 from django.utils.text import slugify
 
@@ -18,11 +19,19 @@ def validate_catalog_image(image):
 
 
 class TaxonomyWriteMixin:
+    # Women and men can both have a "boots" category; the second gets "boots-2" as its address.
+    number_repeated_slugs = False
+
     def validate(self, attrs):
         attrs = super().validate(attrs)
         if not self.instance and not attrs.get('slug'):
-            slug = slugify(attrs['name'], allow_unicode=True)[:50]
-            if not slug or self.Meta.model.objects.filter(slug=slug).exists():
+            slug = base = slugify(attrs['name'], allow_unicode=True)[:50]
+            taken = self.Meta.model.objects.filter(slug__startswith=base[:44]).values_list('slug', flat=True)
+            number = 2
+            while self.number_repeated_slugs and slug in taken:
+                slug = f'{base[:44]}-{number}'
+                number += 1
+            if not slug or slug in taken:
                 raise serializers.ValidationError({'slug': 'Choose a unique URL slug.'})
             attrs['slug'] = slug
         return attrs
@@ -30,11 +39,12 @@ class TaxonomyWriteMixin:
 
 class CategorySerializer(serializers.ModelSerializer):
     children = serializers.SerializerMethodField()
+    image = serializers.SerializerMethodField()
     
     class Meta:
         model = Category
         fields = [
-            'id', 'name', 'slug', 'parent', 'icon', 'description',
+            'id', 'name', 'slug', 'parent', 'icon', 'image', 'description',
             'is_active', 'order', 'children', 'created_at'
         ]
     
@@ -42,8 +52,22 @@ class CategorySerializer(serializers.ModelSerializer):
         children = [child for child in obj.children.all() if child.is_active]
         return CategorySerializer(children, many=True, context=self.context).data
 
+    def get_image(self, obj):
+        """The picture set in the panel, or a shoe from the category, so a new one never looks empty."""
+        picture = obj.icon
+        if not picture:
+            shoe = ProductImage.objects.filter(
+                product__category=obj, product__in=public_products(),
+            ).order_by('-is_primary', '-product__is_featured', 'order', 'id').first()
+            picture = shoe.image if shoe else None
+        if not picture:
+            return None
+        request = self.context.get('request')
+        return request.build_absolute_uri(picture.url) if request else picture.url
+
 
 class AdminCategorySerializer(TaxonomyWriteMixin, serializers.ModelSerializer):
+    number_repeated_slugs = True
     validate_icon = staticmethod(validate_catalog_image)
 
     def validate_parent_id(self, value):
@@ -229,7 +253,7 @@ class ProductListSerializer(serializers.ModelSerializer):
 
     def get_colors(self, obj):
         seen = {v.color_id: v.color for v in self._active_variants(obj) if v.color_id}
-        return [{'name': c.name, 'hex_code': c.hex_code}
+        return [{'id': c.id, 'name': c.name, 'hex_code': c.hex_code}
                 for c in sorted(seen.values(), key=lambda color: (color.order, color.name))]
 
     def get_max_price(self, obj):

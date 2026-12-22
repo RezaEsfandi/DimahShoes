@@ -40,8 +40,7 @@ SCHEMA = {
         'categories_title': SHORT, 'categories_subtitle': TEXT,
         'benefits_title': SHORT, 'benefits_subtitle': TEXT,
         'hero': {'enabled': BOOL, 'eyebrow': SHORT, 'title': SHORT, 'description': TEXT, 'image': IMAGE,
-                 'primary_label': SHORT, 'primary_href': LINK, 'secondary_label': SHORT, 'secondary_href': LINK},
-        'categories': [{'title': SHORT, 'subtitle': TEXT, 'image': IMAGE, 'href': LINK, 'enabled': BOOL}],
+                 'live': BOOL, 'primary_label': SHORT, 'primary_href': LINK, 'secondary_label': SHORT, 'secondary_href': LINK},
         'best_sellers': {'enabled': BOOL, 'title': SHORT, 'subtitle': TEXT, 'link_label': SHORT, 'href': LINK},
         'seasonal': BANNER, 'story': BANNER,
         'testimonials': {'enabled': BOOL, 'title': SHORT, 'subtitle': TEXT},
@@ -131,11 +130,19 @@ def _merge(default, override):
     return copy.deepcopy(override)
 
 
+def _drop_retired(payload):
+    """Saved content from before the home page read the real categories still has this list."""
+    home = payload.get('home')
+    if isinstance(home, dict) and 'categories' in home:
+        return {**payload, 'home': {key: value for key, value in home.items() if key != 'categories'}}
+    return payload
+
+
 def validate_content(payload):
     """Accept partial objects, require complete typed list entries, return full v1 content."""
     if not isinstance(payload, dict):
         _fail('', 'یک شیء معتبر وارد کنید.')
-    return _validate(_merge(DEFAULT_CONTENT, payload), SCHEMA)
+    return _validate(_merge(DEFAULT_CONTENT, _drop_retired(payload)), SCHEMA)
 
 
 def published_content():

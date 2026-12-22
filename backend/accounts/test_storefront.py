@@ -94,6 +94,14 @@ class StorefrontContentTests(TestCase):
         self.assertEqual(response.data['brand']['name'], 'نام قدیمی')
         self.assertIn('title', response.data['pages']['faq'])
 
+    def test_content_saved_with_the_retired_category_cards_keeps_every_other_edit(self):
+        SiteSetting.objects.create(key='storefront_content', value={
+            'brand': {'name': 'نام من'}, 'home': {'categories': [{'title': 'قدیمی'}], 'categories_title': 'عنوان من'}})
+        data = self.client.get(self.public_url).data
+        self.assertEqual(data['brand']['name'], 'نام من')
+        self.assertEqual(data['home']['categories_title'], 'عنوان من')
+        self.assertNotIn('categories', data['home'])
+
     def test_staff_can_control_home_headings_copyright_and_automatic_navigation(self):
         self.client.force_authenticate(self.admin)
         response = self.client.put(self.admin_url, {

@@ -71,3 +71,15 @@ class ShoeCatalogTests(TestCase):
         response = self.client.patch(f'/api/v1/admin/media/{image.pk}/', {'color': self.black.pk}, format='json')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.client.get('/api/v1/products/yalda/').data['images'][0]['color'], self.black.pk)
+
+    def test_new_category_borrows_a_shoe_picture_until_it_has_its_own(self):
+        heels = self.product.category
+        read = lambda: self.client.get('/api/v1/categories/').data['results'][0]['children'][0]
+        self.assertIsNone(read()['image'])
+        ProductImage.objects.create(product=self.product, image='products/yalda.webp', is_primary=True)
+        self.assertTrue(read()['image'].endswith('/products/yalda.webp'))
+        Product.objects.filter(pk=self.product.pk).update(is_active=False)
+        self.assertIsNone(read()['image'])
+        Category.objects.filter(pk=heels.pk).update(icon='categories/heels.webp', description='پاشنه')
+        self.assertTrue(read()['image'].endswith('/categories/heels.webp'))
+        self.assertEqual(read()['description'], 'پاشنه')

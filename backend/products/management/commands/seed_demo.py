@@ -54,9 +54,12 @@ class Command(BaseCommand):
         categories = {}
         for order, parent in enumerate(catalog['categories']):
             top, _ = Category.objects.get_or_create(slug=parent['slug'], defaults={'name': parent['name'], 'order': order})
-            for child_order, (slug, name) in enumerate(parent['children']):
-                categories[slug], _ = Category.objects.get_or_create(
-                    slug=slug, defaults={'name': name, 'parent': top, 'order': child_order})
+            for child_order, (slug, name, line) in enumerate(parent['children']):
+                categories[slug], created = Category.objects.get_or_create(
+                    slug=slug, defaults={'name': name, 'parent': top, 'order': child_order, 'description': line})
+                if created:
+                    with (ROOT / 'demo_images' / f'category-{slug}.webp').open('rb') as handle:
+                        categories[slug].icon.save(f'{slug}.webp', File(handle))
 
         for item in catalog['products']:
             department = item['category'].split('-')[0]

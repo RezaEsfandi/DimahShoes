@@ -51,9 +51,8 @@ const fields: Field[] = [
   list('service_navigation', 'پیوندهای نوار بالای سایت', [...linkFields, toggle('enabled', 'نمایش پیوند')]),
   group('footer', 'پایین صفحه', [long('description', 'معرفی پایین صفحه'), text('customer_title', 'عنوان ستون خدمات'), text('about_title', 'عنوان ستون معرفی'), text('story_label', 'متن پیوند داستان فروشگاه'), text('credit_text', 'متن پایانی پایین صفحه'), text('newsletter_title', 'عنوان خبرنامه'), long('newsletter_text', 'توضیح خبرنامه'), long('copyright', 'متن حقوق فروشگاه'), list('customer_links', 'پیوندهای خدمات مشتریان', linkFields), list('about_links', 'پیوندهای درباره فروشگاه', linkFields)]),
   group('home', 'صفحه اصلی', [
-    group('hero', 'بنر اصلی', [toggle(), text('eyebrow', 'نوشته بالای بنر اصلی'), text('title', 'عنوان بنر اصلی'), long('description', 'توضیحات بنر اصلی'), image('image', 'تصویر بنر اصلی'), text('primary_label', 'متن دکمه اول'), text('primary_href', 'نشانی دکمه اول'), text('secondary_label', 'متن دکمه دوم'), text('secondary_href', 'نشانی دکمه دوم')]),
+    group('hero', 'بنر اصلی', [toggle(), text('eyebrow', 'نوشته بالای بنر اصلی'), text('title', 'عنوان بنر اصلی'), long('description', 'توضیحات بنر اصلی'), toggle('live', 'ویترین زنده (تصویر ثابت را فقط وقتی خاموش است نشان می‌دهد)'), image('image', 'تصویر بنر اصلی'), text('primary_label', 'متن پیوند اول (کنار تصویر ثابت)'), text('primary_href', 'نشانی دکمه اول'), text('secondary_label', 'متن پیوند دوم (کنار تصویر ثابت)'), text('secondary_href', 'نشانی دکمه دوم')]),
     text('categories_title', 'عنوان بخش دسته‌ها'), long('categories_subtitle', 'توضیح بخش دسته‌ها'),
-    list('categories', 'کارت‌های دسته‌بندی', [text('title', 'عنوان کارت'), long('subtitle', 'توضیح کارت'), image(), text('href', 'نشانی دسته‌بندی'), toggle()]),
     group('best_sellers', 'محصولات پرفروش', [toggle(), text('title', 'عنوان بخش پرفروش‌ها'), long('subtitle', 'توضیح بخش پرفروش‌ها'), text('link_label', 'متن پیوند همه محصولات'), text('href', 'نشانی همه محصولات')]),
     group('seasonal', 'بنر فصل', bannerFields),
     text('benefits_title', 'عنوان بخش مزایای خرید'), long('benefits_subtitle', 'توضیح بخش مزایای خرید'),

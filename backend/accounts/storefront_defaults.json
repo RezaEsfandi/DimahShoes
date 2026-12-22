@@ -97,7 +97,7 @@
     ]
   },
   "home": {
-    "categories_title": "دو قفسه، زنانه و مردانه",
+    "categories_title": "دنبال چه کفشی هستید؟",
     "categories_subtitle": "",
     "benefits_title": "قبل از خرید بدانید",
     "benefits_subtitle": "",
@@ -105,103 +105,18 @@
       "enabled": true,
       "eyebrow": "",
       "title": "اول شمارهٔ پا، بعد کفش",
-      "description": "شماره‌تان را روی خط‌کش بزنید تا فقط کفش‌هایی را ببینید که همین حالا به اندازهٔ شما موجودند.",
+      "description": "شماره را روی خط‌کش عوض کنید. کفش‌هایی که همان شماره‌شان در انبار هست، یکی‌یکی جلو می‌آیند.",
       "image": "/images/storefront/hero.webp",
+      "live": true,
       "primary_label": "کفش‌های زنانه",
       "primary_href": "/products?categories=women",
       "secondary_label": "کفش‌های مردانه",
       "secondary_href": "/products?categories=men"
     },
-    "categories": [
-      {
-        "title": "کتانی",
-        "subtitle": "",
-        "image": "/images/storefront/women-sneakers.webp",
-        "href": "/products?categories=women-sneakers",
-        "enabled": true
-      },
-      {
-        "title": "پاشنه‌دار",
-        "subtitle": "",
-        "image": "/images/storefront/women-heels.webp",
-        "href": "/products?categories=women-heels",
-        "enabled": true
-      },
-      {
-        "title": "تخت و لوفر",
-        "subtitle": "",
-        "image": "/images/storefront/women-flats.webp",
-        "href": "/products?categories=women-flats",
-        "enabled": true
-      },
-      {
-        "title": "بوت",
-        "subtitle": "",
-        "image": "/images/storefront/women-boots.webp",
-        "href": "/products?categories=women-boots",
-        "enabled": true
-      },
-      {
-        "title": "صندل",
-        "subtitle": "",
-        "image": "/images/storefront/women-sandals.webp",
-        "href": "/products?categories=women-sandals",
-        "enabled": true
-      },
-      {
-        "title": "گیوه",
-        "subtitle": "",
-        "image": "/images/storefront/women-giveh.webp",
-        "href": "/products?categories=women-giveh",
-        "enabled": true
-      },
-      {
-        "title": "کتانی",
-        "subtitle": "",
-        "image": "/images/storefront/men-sneakers.webp",
-        "href": "/products?categories=men-sneakers",
-        "enabled": true
-      },
-      {
-        "title": "رسمی",
-        "subtitle": "",
-        "image": "/images/storefront/men-formal.webp",
-        "href": "/products?categories=men-formal",
-        "enabled": true
-      },
-      {
-        "title": "کالج",
-        "subtitle": "",
-        "image": "/images/storefront/men-loafers.webp",
-        "href": "/products?categories=men-loafers",
-        "enabled": true
-      },
-      {
-        "title": "بوت",
-        "subtitle": "",
-        "image": "/images/storefront/men-boots.webp",
-        "href": "/products?categories=men-boots",
-        "enabled": true
-      },
-      {
-        "title": "صندل",
-        "subtitle": "",
-        "image": "/images/storefront/men-sandals.webp",
-        "href": "/products?categories=men-sandals",
-        "enabled": true
-      },
-      {
-        "title": "گیوه",
-        "subtitle": "",
-        "image": "/images/storefront/men-giveh.webp",
-        "href": "/products?categories=men-giveh",
-        "enabled": true
-      }
-    ],
     "best_sellers": {
       "enabled": true,
-      "title": "روی پیشخوان",
-      "subtitle": "کفش‌هایی که این روزها جلوی ویترین گذاشته‌ایم.",
+      "title": "پیشنهاد دیماه",
+      "subtitle": "مدل‌هایی که این روزها جلوی ویترین گذاشته‌ایم.",
       "link_label": "همهٔ کفش‌ها",
       "href": "/products"
     },

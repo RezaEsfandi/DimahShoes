@@ -41,7 +41,7 @@ for (const product of catalog.products) {
     // All side views share one baseline (y=780), so cards line up like a shelf.
     jobs.push(save(1000, 1000, contact(500, 782, 400) + inked(at(50, 150, 0.9, art())), file('side')))
     jobs.push(save(1000, 1000,
-      contact(500, 962, 430, 0.24) + inked(shoebox(130, 690, 740, 268, index % 2 ? '#d9a24a' : '#7a1f2e')
+      contact(500, 962, 430, 0.24) + inked(shoebox(130, 690, 740, 268, index % 2 ? '#c9b48c' : '#5e1a27')
       + at(192, 162, 0.74, art()) + contact(440, 684, 270, 0.3) + at(70, 176, 0.74, art())), file('pair')))
     const tall = ['boot', 'tallboot', 'chelsea', 'hightop'].includes(product.art)
     jobs.push(save(1000, 1000, inked(tall ? at(-640, -330, 1.75, art()) : at(-190, -560, 1.75, art())), file('detail')))
@@ -52,15 +52,15 @@ const find = (slug, i = 0) => { const p = catalog.products.find((x) => x.slug ==
 // The two shoes of the hero are deliberately not a pair. The boot is bottle green to stand out on the gum wall.
 const heroBoot = shoe('boot', { main: '#2f5d4c', second: '#2a171c', sole: '#4a3328', lace: '#e9d9b8', accent: '#f4f2ec', lining: '#ecd6b8' })
 jobs.push(save(1800, 760, contact(1330, 742, 400) + contact(470, 742, 400) + inked(at(850, 12, 1.03, find('yalda')()) + at(-60, 12, 1.03, heroBoot, true)), `${store}hero.webp`))
-jobs.push(sharp(Buffer.from(doc(1200, 630, '<rect width="1200" height="630" fill="#c5d8e3"/><rect width="470" height="630" fill="#d9a24a"/><rect y="600" width="1200" height="30" fill="#2a171c"/>' + inked(at(520, 60, 0.72, find('yalda')()) + at(-20, 60, 0.72, heroBoot, true))))).png({ palette: true, quality: 90 }).toFile(`${store}og.png`))
+jobs.push(sharp(Buffer.from(doc(1200, 630, '<rect width="1200" height="630" fill="#dfe3e1"/><rect width="470" height="630" fill="#5e1a27"/><rect y="600" width="1200" height="30" fill="#2a171c"/>' + inked(at(520, 60, 0.72, find('yalda')()) + at(-20, 60, 0.72, heroBoot, true))))).png({ palette: true, quality: 90 }).toFile(`${store}og.png`))
 jobs.push(save(1600, 900, contact(800, 836, 660, 0.3) + inked(at(400, 62, 1.1, find("mahoor")()) + at(60, 10, 1.18, find('mahoor')())), `${store}giveh.webp`))
-jobs.push(save(1400, 1000, contact(700, 950, 540, 0.25) + inked(shoebox(330, 640, 900, 300, '#7a1f2e') + shoebox(400, 350, 760, 290, '#c5d8e3') + at(410, -128, 0.68, find('narvan')()) + at(60, 440, 0.72, find('koocheh', 0)())), `${store}boxes.webp`))
+jobs.push(save(1400, 1000, contact(700, 950, 540, 0.25) + inked(shoebox(330, 640, 900, 300, '#5e1a27') + shoebox(400, 350, 760, 290, '#c9b48c') + at(410, -128, 0.68, find('narvan')()) + at(60, 440, 0.72, find('koocheh', 0)())), `${store}boxes.webp`))
 for (const [slug, product, i] of [
   ['women-sneakers', 'toska', 1], ['women-heels', 'yalda', 0], ['women-flats', 'narvan', 0], ['women-boots', 'azar', 0], ['women-sandals', 'limoo', 0], ['women-giveh', 'mahoor', 1],
   ['men-sneakers', 'tondar', 0], ['men-formal', 'kaveh', 0], ['men-loafers', 'sepehr', 1], ['men-boots', 'dena', 0], ['men-sandals', 'kavir', 0], ['men-giveh', 'mahan', 1],
 ]) {
-  // Cropped to the ground line so the shoe can stand directly on a CSS shelf.
-  jobs.push(sharp(Buffer.from(doc(1000, 706, inked(find(product, i)())))).resize(560).webp({ quality: 84, effort: 5 }).toFile(`${store}${slug}.webp`))
+  // Cropped to the ground line so the shoe can stand directly on a CSS floor.
+  jobs.push(sharp(Buffer.from(doc(1000, 706, inked(find(product, i)())))).resize(900).webp({ quality: 84, effort: 5 }).toFile(`${products}category-${slug}.webp`))
 }
 await Promise.all(jobs)
 console.log(jobs.length, 'images rendered')
