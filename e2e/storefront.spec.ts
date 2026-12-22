@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { api, signInCustomer, store, watchErrors } from './helpers'
+import { admin, api, signInCustomer, signInRealStaff, store, watchErrors } from './helpers'
 
 // These run against the real local shop: python scripts/dev.py
 
@@ -7,7 +7,13 @@ type Variant = { id: number; available_stock: number; size: { name: string }; co
 
 test('choosing a size on the ruler shows only shoes in stock in that size', async ({ page, request }) => {
   await page.goto(store)
-  await page.getByRole('link', { name: 'کفش‌های شمارهٔ ۴۳' }).first().click()
+  await page.locator('label', { has: page.getByRole('radio', { name: 'شمارهٔ ۴۳' }) }).click()
+  const stage = page.getByRole('region', { name: 'اول شمارهٔ پا، بعد کفش' })
+  const available = await (await request.get(`${api}/products/?size=43&in_stock=true&page_size=50`)).json()
+  await expect(stage.getByText(`۱ از ${available.count.toLocaleString('fa-IR')}`)).toBeVisible()
+  await stage.getByRole('button', { name: 'مردانه' }).click()
+  await stage.getByRole('button', { name: 'همه' }).click()
+  await stage.getByRole('link', { name: 'همهٔ کفش‌های شمارهٔ ۴۳' }).click()
   await expect(page).toHaveURL(/sizes=43/)
   await expect(page.getByRole('button', { name: /شمارهٔ من/ })).toContainText('۴۳')
   const expected = await (await request.get(`${api}/products/?size=43&in_stock=true&page_size=50`)).json()
@@ -114,4 +120,44 @@ for (const width of [360, 768, 1360]) {
 
 test('unknown pages and shoes answer 404', async ({ page }) => {
   for (const path of ['/nope', '/products/no-such-shoe']) expect((await page.goto(store + path))?.status(), path).toBe(404)
+})
+
+test('a category made in the panel appears in the shop, can be hidden, moved and deleted', async ({ browser, page }) => {
+  test.setTimeout(120_000)
+  const name = `زیره‌نرم ${Date.now() % 100000}`
+  await signInRealStaff(page)
+  await page.goto(`${admin}/categories`)
+  await page.getByRole('button', { name: 'زیردسته', exact: true }).first().click()
+  await page.getByRole('textbox', { name: 'نام دسته', exact: true }).fill(name)
+  await page.getByLabel('یک خط توضیح').fill('برای آزمایش')
+  await page.getByRole('button', { name: 'ساختن دسته' }).click()
+  const row = page.getByRole('listitem').filter({ hasText: name }).last()
+  await expect(row).toBeVisible()
+
+  const shop = await browser.newPage()
+  const inShop = async (visible: boolean) => expect(async () => {
+    await shop.goto(store)
+    await expect(shop.locator('main').getByText(name)).toHaveCount(visible ? 1 : 0, { timeout: 500 })
+  }).toPass({ timeout: 40_000 })
+  try {
+    await inShop(true)
+    await shop.getByRole('navigation', { name: 'دسته‌ها' }).getByRole('button', { name: 'زنانه' }).click()
+    await shop.locator('header').getByRole('link', { name }).click()
+    await expect(shop.getByRole('heading', { level: 1 })).toHaveText(name)
+
+    const up = page.getByRole('button', { name: `بالا بردن دسته ${name}` })
+    const moved = page.waitForResponse('**/categories/reorder/')
+    await up.click()
+    expect((await moved).status()).toBe(204)
+    await expect(page.getByRole('button', { name: `پایین بردن دسته ${name}` })).toBeEnabled()
+
+    page.on('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: `پنهان کردن دسته ${name}` }).click()
+    await expect(page.getByRole('button', { name: `نمایش دادن دسته ${name}` })).toBeVisible()
+    await inShop(false)
+  } finally {
+    await shop.close()
+    await page.getByRole('button', { name: `حذف دسته ${name}` }).click()
+    await expect(page.getByText(name)).toHaveCount(0)
+  }
 })

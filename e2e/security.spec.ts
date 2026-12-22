@@ -1,8 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { admin, api, signInCustomer, store } from './helpers'
-
-const staff = () => JSON.parse(readFileSync('.local/demo-access.json', 'utf8')) as { email: string; password: string }
+import { admin, api, signInCustomer, signInRealStaff, store } from './helpers'
 
 test('the session cookie is out of reach of scripts and no token is stored', async ({ page, context }) => {
   await page.goto(`${store}/auth/login`)
@@ -47,13 +44,7 @@ test('pages carry a nonce policy and framing protection', async ({ request }) =>
 })
 
 test('staff sign in, stay signed in after a reload, and store no token', async ({ page }) => {
-  const { email, password } = staff()
-  await page.goto(`${admin}/orders`)
-  await expect(page).toHaveURL(`${admin}/login`)
-  await page.getByLabel('ایمیل').fill(email)
-  await page.getByLabel('رمز عبور', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'ورود به پنل' }).click()
-  await expect(page).toHaveURL(`${admin}/dashboard`)
+  const email = await signInRealStaff(page)
   await page.reload()
   await expect(page.getByText(email)).toBeVisible()
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain('eyJ')

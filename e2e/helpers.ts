@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 
 const url = (name: string, fallback: string) => (process.env[name] || fallback).replace(/\/$/, '')
 export const store = url('E2E_STOREFRONT_URL', 'http://localhost:3300')
@@ -9,6 +10,18 @@ export const api = url('E2E_API_URL', 'http://localhost:8300/api/v1')
 export const signInStaff = (page: Page) =>
   page.route('**/api/v1/auth/admin/refresh/', (route) =>
     route.fulfill({ json: { access: 'test-token', user: { id: 1, name: 'Admin', email: 'admin@example.test', role: 'admin' } } }))
+
+/** Signs in through the real form with the account scripts/dev.py wrote down. */
+export async function signInRealStaff(page: Page) {
+  const { email, password } = JSON.parse(readFileSync('.local/demo-access.json', 'utf8')) as { email: string; password: string }
+  await page.goto(`${admin}/orders`)
+  await expect(page).toHaveURL(`${admin}/login`)
+  await page.getByLabel('ایمیل').fill(email)
+  await page.getByLabel('رمز عبور', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'ورود به پنل' }).click()
+  await expect(page).toHaveURL(`${admin}/dashboard`)
+  return email
+}
 
 /** Collects anything the browser complained about, including blocked content. */
 export function watchErrors(page: Page): string[] {
