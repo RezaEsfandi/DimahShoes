@@ -1,0 +1,197 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "fix/**", "feat/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: commerce_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: isolated-ci-password
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      SECRET_KEY: ci-test-secret-key-abcdefghijklmnopqrstuvwxyz-1234567890
+      DEBUG: "True"
+      SMS_PROVIDER: console
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: pip install pip-audit==2.10.1
+      - run: pip-audit -r requirements.txt --timeout 120
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py check
+      - run: python manage.py check --deploy --fail-level WARNING
+        env:
+          SECRET_KEY: ci-production-secret-key-that-is-long-enough-for-checks
+          DEBUG: "False"
+          SECURE_SSL_REDIRECT: "True"
+          SESSION_COOKIE_SECURE: "True"
+          CSRF_COOKIE_SECURE: "True"
+          SECURE_HSTS_SECONDS: "31536000"
+          SECURE_HSTS_INCLUDE_SUBDOMAINS: "True"
+          SECURE_HSTS_PRELOAD: "True"
+      - run: python manage.py test
+      - name: Verify the same commerce suite on PostgreSQL
+        run: python manage.py test
+        env:
+          DB_ENGINE: postgresql
+          DB_NAME: commerce_test
+          DB_USER: postgres
+          DB_PASSWORD: isolated-ci-password
+          DB_HOST: 127.0.0.1
+          DB_PORT: "5432"
+      - run: python manage.py collectstatic --noinput
+        env:
+          SECRET_KEY: ci-only-secret
+          DEBUG: "False"
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm run test:server
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: https://api.example.test/api/v1
+          NEXT_PUBLIC_SITE_URL: https://store.example.test
+
+  admin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: admin-dashboard/package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run build
+        env:
+          VITE_API_URL: https://api.example.test/api/v1
+
+  production-operations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m unittest discover -s scripts -v
+      - run: python -m unittest discover -s deploy/tests -v
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start the shop the way a developer does
+        run: |
+          python scripts/dev.py > dev.log 2>&1 &
+          for url in http://localhost:8300/api/v1/products/ http://localhost:3300/ http://localhost:3302/; do
+            timeout 300 sh -c "until curl -sf -o /dev/null $url; do sleep 2; done"
+          done
+      - run: npm run test:e2e
+      - if: failure()
+        run: tail -n 200 dev.log
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend, admin, production-operations]
+    timeout-minutes: 25
+    env:
+      COMPOSE_PROJECT_NAME: site-verify-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: docker/setup-buildx-action@v3
+      - name: Generate isolated private production configuration
+        run: |
+          python scripts/production.py --env-file .local/ci-production.env generate-env
+          python - <<'PY'
+          from pathlib import Path
+          path = Path('.local/ci-production.env')
+          values = {
+              'STORE_DOMAIN': 'store.example.test', 'API_DOMAIN': 'api.example.test',
+              'ADMIN_DOMAIN': 'admin.example.test', 'ALLOWED_HOSTS': 'localhost,127.0.0.1,api.example.test',
+              'NEXT_PUBLIC_API_URL': 'https://api.example.test/api/v1',
+              'VITE_API_URL': 'https://api.example.test/api/v1',
+              'NEXT_PUBLIC_SITE_URL': 'https://store.example.test',
+              'CORS_ALLOWED_ORIGINS': 'https://store.example.test,https://admin.example.test',
+              'CSRF_TRUSTED_ORIGINS': 'https://store.example.test,https://admin.example.test',
+              'BACKEND_HOST_PORT': '18000', 'FRONTEND_HOST_PORT': '13000', 'ADMIN_HOST_PORT': '13002',
+              'BOOTSTRAP_ADMIN_EMAIL': 'verification@example.test', 'BOOTSTRAP_ADMIN_MOBILE': '09123456789',
+          }
+          lines = []
+          for line in path.read_text().splitlines():
+              key = line.partition('=')[0]
+              lines.append(key + '=' + values.pop(key) if key in values else line)
+          lines.extend(key + '=' + value for key, value in values.items())
+          path.write_text('\n'.join(lines) + '\n')
+          PY
+      - name: Verify production stack and published content
+        run: python scripts/production.py --env-file .local/ci-production.env --project site-verify-ci verify-stack
+      - name: Verify media gateway security
+        run: python -m unittest discover -s deploy/tests -v
+        env:
+          GATEWAY_TEST_PROJECT: site-verify-ci
+          GATEWAY_TEST_URL: http://127.0.0.1:18000
+          GATEWAY_TEST_HOST: api.example.test
+      - name: Verify HTTPS edge with a trusted local test CA
+        run: python deploy/tests/verify_tls_edge.py --project site-verify-ci
+      - name: Verify recovery of the disposable database and uploaded media
+        run: python scripts/verify_recovery.py --env-file .local/ci-production.env --project site-verify-ci
+      - name: Show selected service status
+        if: always()
+        run: docker compose --env-file .local/ci-production.env -p site-verify-ci -f docker-compose.prod.yml ps
+      - name: Show failing selected service logs
+        if: failure()
+        run: docker compose --env-file .local/ci-production.env -p site-verify-ci -f docker-compose.prod.yml logs --no-color --tail=100
+      - name: Remove only the disposable CI project
+        if: always()
+        run: docker compose --env-file .local/ci-production.env -p site-verify-ci -f docker-compose.prod.yml down --volumes --remove-orphans
