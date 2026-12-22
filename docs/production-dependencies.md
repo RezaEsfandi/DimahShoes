@@ -12,7 +12,7 @@ and [Python compatibility table](https://docs.djangoproject.com/en/5.2/faq/insta
 
 | Dependency | Previous | Selected | Reason |
 | --- | --- | --- | --- |
-| Django | 4.2.10 | 5.2.18 | Supported LTS and published security fixes. |
+| Django | 4.2.10 | 5.2.20 | Supported LTS and published security fixes. |
 | djangorestframework | 3.14.0 | 3.18.3 | Security fixes through October 2026 and Django 5.2 support. |
 | djangorestframework-simplejwt | 5.3.1 | 5.5.1 | Fix CVE-2024-22513. |
 | psycopg2-binary | 2.9.9 | 2.9.13 | Current 2.9 patch, including malformed-input parsing fixes. |
