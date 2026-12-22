@@ -1,0 +1,401 @@
+{
+  "version": 1,
+  "brand": {
+    "name": "دیماه",
+    "tagline": "کفش زنانه و مردانه",
+    "description": "کفش زنانه و مردانه؛ از کتانی و گیوه تا کفش رسمی و بوت.",
+    "logo": "",
+    "logo_alt": "دیماه"
+  },
+  "contact": {
+    "phone": "",
+    "mobile": "",
+    "email": "",
+    "address": "",
+    "hours": "پیام‌ها در روزهای کاری و به ترتیب رسیدن جواب داده می‌شوند.",
+    "instagram": "",
+    "telegram": "",
+    "whatsapp": ""
+  },
+  "announcement": {
+    "enabled": true,
+    "text": "کفش به پایتان نخورد؟ تا ۷ روز کاری برای پس‌دادنش وقت دارید.",
+    "href": "/returns"
+  },
+  "navigation_auto_categories": true,
+  "service_navigation": [
+    {
+      "label": "پیگیری سفارش",
+      "href": "/orders",
+      "enabled": true
+    },
+    {
+      "label": "ارسال",
+      "href": "/shipping",
+      "enabled": true
+    },
+    {
+      "label": "تعویض و مرجوعی",
+      "href": "/returns",
+      "enabled": true
+    }
+  ],
+  "navigation": [
+    {
+      "label": "تازه‌رسیده‌ها",
+      "href": "/products?sort=newest",
+      "accent": false,
+      "enabled": true
+    },
+    {
+      "label": "حراج",
+      "href": "/products?onSale=true",
+      "accent": true,
+      "enabled": true
+    }
+  ],
+  "footer": {
+    "customer_title": "خرید",
+    "about_title": "مغازه",
+    "story_label": "دربارهٔ دیماه",
+    "credit_text": "",
+    "copyright": "همهٔ حقوق برای دیماه محفوظ است.",
+    "description": "کفش زنانه و مردانه، چیده‌شده بر اساس شمارهٔ پا.",
+    "newsletter_title": "وقتی بار تازه رسید خبرتان کنیم؟",
+    "newsletter_text": "فقط برای کفش‌های تازه و حراج‌ها ایمیل می‌فرستیم.",
+    "customer_links": [
+      {
+        "label": "پیگیری سفارش",
+        "href": "/orders"
+      },
+      {
+        "label": "شیوهٔ ارسال",
+        "href": "/shipping"
+      },
+      {
+        "label": "تعویض و مرجوعی",
+        "href": "/returns"
+      },
+      {
+        "label": "پرسش‌های رایج",
+        "href": "/faq"
+      }
+    ],
+    "about_links": [
+      {
+        "label": "دربارهٔ ما",
+        "href": "/about"
+      },
+      {
+        "label": "تماس",
+        "href": "/contact"
+      },
+      {
+        "label": "حریم خصوصی",
+        "href": "/privacy"
+      }
+    ]
+  },
+  "home": {
+    "categories_title": "دو قفسه، زنانه و مردانه",
+    "categories_subtitle": "",
+    "benefits_title": "قبل از خرید بدانید",
+    "benefits_subtitle": "",
+    "hero": {
+      "enabled": true,
+      "eyebrow": "",
+      "title": "اول شمارهٔ پا، بعد کفش",
+      "description": "شماره‌تان را روی خط‌کش بزنید تا فقط کفش‌هایی را ببینید که همین حالا به اندازهٔ شما موجودند.",
+      "image": "/images/storefront/hero.webp",
+      "primary_label": "کفش‌های زنانه",
+      "primary_href": "/products?categories=women",
+      "secondary_label": "کفش‌های مردانه",
+      "secondary_href": "/products?categories=men"
+    },
+    "categories": [
+      {
+        "title": "کتانی",
+        "subtitle": "",
+        "image": "/images/storefront/women-sneakers.webp",
+        "href": "/products?categories=women-sneakers",
+        "enabled": true
+      },
+      {
+        "title": "پاشنه‌دار",
+        "subtitle": "",
+        "image": "/images/storefront/women-heels.webp",
+        "href": "/products?categories=women-heels",
+        "enabled": true
+      },
+      {
+        "title": "تخت و لوفر",
+        "subtitle": "",
+        "image": "/images/storefront/women-flats.webp",
+        "href": "/products?categories=women-flats",
+        "enabled": true
+      },
+      {
+        "title": "بوت",
+        "subtitle": "",
+        "image": "/images/storefront/women-boots.webp",
+        "href": "/products?categories=women-boots",
+        "enabled": true
+      },
+      {
+        "title": "صندل",
+        "subtitle": "",
+        "image": "/images/storefront/women-sandals.webp",
+        "href": "/products?categories=women-sandals",
+        "enabled": true
+      },
+      {
+        "title": "گیوه",
+        "subtitle": "",
+        "image": "/images/storefront/women-giveh.webp",
+        "href": "/products?categories=women-giveh",
+        "enabled": true
+      },
+      {
+        "title": "کتانی",
+        "subtitle": "",
+        "image": "/images/storefront/men-sneakers.webp",
+        "href": "/products?categories=men-sneakers",
+        "enabled": true
+      },
+      {
+        "title": "رسمی",
+        "subtitle": "",
+        "image": "/images/storefront/men-formal.webp",
+        "href": "/products?categories=men-formal",
+        "enabled": true
+      },
+      {
+        "title": "کالج",
+        "subtitle": "",
+        "image": "/images/storefront/men-loafers.webp",
+        "href": "/products?categories=men-loafers",
+        "enabled": true
+      },
+      {
+        "title": "بوت",
+        "subtitle": "",
+        "image": "/images/storefront/men-boots.webp",
+        "href": "/products?categories=men-boots",
+        "enabled": true
+      },
+      {
+        "title": "صندل",
+        "subtitle": "",
+        "image": "/images/storefront/men-sandals.webp",
+        "href": "/products?categories=men-sandals",
+        "enabled": true
+      },
+      {
+        "title": "گیوه",
+        "subtitle": "",
+        "image": "/images/storefront/men-giveh.webp",
+        "href": "/products?categories=men-giveh",
+        "enabled": true
+      }
+    ],
+    "best_sellers": {
+      "enabled": true,
+      "title": "روی پیشخوان",
+      "subtitle": "کفش‌هایی که این روزها جلوی ویترین گذاشته‌ایم.",
+      "link_label": "همهٔ کفش‌ها",
+      "href": "/products"
+    },
+    "seasonal": {
+      "enabled": true,
+      "eyebrow": "",
+      "title": "گیوه، برای پیاده‌روی شهری",
+      "description": "رویهٔ بافته هوا را رد می‌کند و زیرهٔ نرم کنار پا خم می‌شود. با شلوار کتان همان‌قدر جور است که با جین.",
+      "image": "/images/storefront/giveh.webp",
+      "cta_label": "دیدن گیوه‌ها",
+      "cta_href": "/products?categories=women-giveh,men-giveh"
+    },
+    "story": {
+      "enabled": true,
+      "eyebrow": "",
+      "title": "چرا قفسه‌ها را با شماره چیده‌ایم",
+      "description": "در مغازهٔ کفش، اولین سؤال فروشنده شمارهٔ پای شماست. در فروشگاه‌های اینترنتی معمولاً این سؤال آخر می‌آید؛ بعد از آن‌که از کفشی خوشتان آمد و دیدید شماره‌تان تمام شده. اینجا شماره را اول می‌پرسیم و روی هر کفش می‌نویسیم کدام شماره‌ها مانده است.",
+      "image": "/images/storefront/boxes.webp",
+      "cta_label": "دربارهٔ دیماه",
+      "cta_href": "/about"
+    },
+    "testimonials": {
+      "enabled": true,
+      "title": "از زبان خریدارها",
+      "subtitle": ""
+    }
+  },
+  "benefits": [
+    {
+      "title": "۷ روز کاری برای پس‌دادن",
+      "description": "کفش را روی فرش امتحان کنید. نپسندیدید، بدون توضیح پس بفرستید.",
+      "icon": "refresh",
+      "enabled": true
+    },
+    {
+      "title": "موجودی واقعی هر شماره",
+      "description": "شماره‌ای که خط خورده تمام شده است؛ بقیه همین حالا در انبارند.",
+      "icon": "package",
+      "enabled": true
+    },
+    {
+      "title": "پرداخت در درگاه بانکی",
+      "description": "اطلاعات کارت را فقط در صفحهٔ بانک وارد می‌کنید و ما آن را نمی‌بینیم.",
+      "icon": "shield",
+      "enabled": true
+    }
+  ],
+  "pages": {
+    "about": {
+      "enabled": true,
+      "title": "دربارهٔ دیماه",
+      "eyebrow": "",
+      "description": "مغازهٔ کفشی که از شمارهٔ پای شما شروع می‌کند.",
+      "image": "/images/storefront/boxes.webp",
+      "sections": [
+        {
+          "title": "مغازه از کجا شروع می‌شود",
+          "body": "از شمارهٔ پا. هر کفش در دیماه یک ردیف شماره دارد و شماره‌های تمام‌شده در همان ردیف خط خورده‌اند. اگر شماره‌تان را یک بار بگویید، سایت آن را روی همهٔ کفش‌ها پررنگ نشان می‌دهد."
+        },
+        {
+          "title": "چه می‌فروشیم",
+          "body": "کفش زنانه از شمارهٔ ۳۶ تا ۴۱ و کفش مردانه از ۴۰ تا ۴۶: کتانی، کفش رسمی و پاشنه‌دار، تخت و کالج، بوت، صندل و گیوه."
+        },
+        {
+          "title": "دربارهٔ اندازه‌ها",
+          "body": "قالب کفش‌ها با هم فرق دارد. در مشخصات هر کفش نوشته‌ایم قالبش استاندارد است یا کمی جمع یا کمی آزاد، تا بدانید همان شمارهٔ همیشگی را بردارید یا یکی کمتر و بیشتر."
+        }
+      ],
+      "cta_label": "دیدن کفش‌ها",
+      "cta_href": "/products"
+    },
+    "privacy": {
+      "enabled": true,
+      "title": "حریم خصوصی",
+      "eyebrow": "",
+      "description": "چه اطلاعاتی نگه می‌داریم و به چه کاری می‌آید.",
+      "image": "",
+      "sections": [
+        {
+          "title": "چیزهایی که ذخیره می‌کنیم",
+          "body": "شمارهٔ موبایل برای ورود؛ نام، نشانی و کد پستی برای فرستادن سفارش؛ سابقهٔ سفارش‌ها برای پیگیری و مرجوعی. ایمیل فقط وقتی ذخیره می‌شود که خودتان واردش کنید."
+        },
+        {
+          "title": "اطلاعات کارت بانکی",
+          "body": "پرداخت در صفحهٔ درگاه بانکی انجام می‌شود. شمارهٔ کارت، رمز و CVV2 به سایت ما نمی‌رسد و جایی نزد ما ذخیره نمی‌شود."
+        },
+        {
+          "title": "روی دستگاه شما",
+          "body": "شمارهٔ پا و سبد خرید در مرورگر خودتان می‌ماند. برای باز ماندن حساب از یک کوکی استفاده می‌کنیم که با خروج از حساب باطل می‌شود. کوکی تبلیغاتی نداریم."
+        },
+        {
+          "title": "نظرهایی که می‌نویسید",
+          "body": "کنار نظر شما فقط نامتان دیده می‌شود. شمارهٔ موبایل و ایمیل به کسی نشان داده نمی‌شود."
+        },
+        {
+          "title": "پاک کردن اطلاعات",
+          "body": "برای اصلاح یا حذف حساب از صفحهٔ تماس پیام بدهید. سوابق مالی سفارش‌ها تا مدتی که قانون تعیین کرده نگه داشته می‌شود."
+        }
+      ],
+      "cta_label": "تماس با ما",
+      "cta_href": "/contact"
+    },
+    "returns": {
+      "enabled": true,
+      "title": "تعویض و مرجوعی",
+      "eyebrow": "",
+      "description": "تا ۷ روز کاری بعد از رسیدن کفش می‌توانید آن را پس بفرستید.",
+      "image": "",
+      "sections": [
+        {
+          "title": "مهلت و شرط",
+          "body": "طبق مادهٔ ۳۷ قانون تجارت الکترونیکی، در خرید از راه دور دست‌کم ۷ روز کاری وقت دارید بدون آوردن دلیل از خرید منصرف شوید. در این حالت فقط هزینهٔ پس‌فرستادن با شماست."
+        },
+        {
+          "title": "کفش را چطور امتحان کنیم",
+          "body": "روی فرش یا زیرانداز تمیز بپوشیدش و چند دقیقه راه بروید. کفشی که با آن در خیابان راه رفته باشند قابل فروش دوباره نیست."
+        },
+        {
+          "title": "اگر شماره نخورد",
+          "body": "از صفحهٔ تماس شمارهٔ سفارش و شمارهٔ درست را بنویسید. اگر آن شماره موجود باشد عوضش می‌کنیم، وگرنه مبلغ برمی‌گردد."
+        },
+        {
+          "title": "اگر کفش ایراد داشت",
+          "body": "از ایراد عکس بگیرید و همراه شمارهٔ سفارش بفرستید. در این حالت هزینهٔ رفت و برگشت با فروشگاه است."
+        }
+      ],
+      "cta_label": "ثبت درخواست",
+      "cta_href": "/contact"
+    },
+    "shipping": {
+      "enabled": true,
+      "title": "شیوهٔ ارسال",
+      "eyebrow": "",
+      "description": "هزینه و زمان ارسال را پیش از پرداخت می‌بینید.",
+      "image": "",
+      "sections": [
+        {
+          "title": "هزینهٔ ارسال",
+          "body": "روش‌های ارسال فعال و هزینهٔ هرکدام در صفحهٔ تسویه نوشته شده است. اگر سفارش از سقف ارسال رایگان بگذرد، هزینه همان‌جا صفر می‌شود."
+        },
+        {
+          "title": "زمان رسیدن",
+          "body": "بازهٔ تقریبی کنار هر روش ارسال آمده است. روزهای تعطیل در این بازه حساب نمی‌شود."
+        },
+        {
+          "title": "پیگیری",
+          "body": "وقتی سفارش به پست تحویل شد، کد رهگیری در صفحهٔ همان سفارش قرار می‌گیرد."
+        }
+      ],
+      "cta_label": "سفارش‌های من",
+      "cta_href": "/orders"
+    },
+    "contact": {
+      "title": "تماس",
+      "eyebrow": "",
+      "description": "دربارهٔ شماره، سفارش یا مرجوعی بپرسید.",
+      "image": "",
+      "form_title": "پیام بگذارید",
+      "form_description": "اگر دربارهٔ سفارشی می‌پرسید، شمارهٔ سفارش را هم بنویسید."
+    },
+    "faq": {
+      "title": "پرسش‌های رایج",
+      "eyebrow": "",
+      "description": "اندازه، سفارش، پرداخت و مرجوعی.",
+      "items": [
+        {
+          "question": "شمارهٔ پایم را نمی‌دانم. چه کار کنم؟",
+          "answer": "پاشنه را به دیوار بچسبانید، جلوی بلندترین انگشت خط بکشید و فاصله را به سانتی‌متر اندازه بگیرید. عدد را در بخش «پایتان چند است؟» صفحهٔ اول وارد کنید تا شماره را بگوید."
+        },
+        {
+          "question": "شماره‌ام بین دو عدد افتاده است.",
+          "answer": "اگر در مشخصات کفش نوشته قالب کمی جمع است، شمارهٔ بزرگ‌تر را بردارید. برای قالب استاندارد، با جوراب ضخیم شمارهٔ بزرگ‌تر و برای تابستان شمارهٔ کوچک‌تر بهتر می‌نشیند."
+        },
+        {
+          "question": "شماره‌ای که خط خورده دوباره موجود می‌شود؟",
+          "answer": "بعضی از کفش‌ها دوباره می‌رسند. کفش را به علاقه‌مندی‌ها اضافه کنید تا راحت پیدایش کنید."
+        },
+        {
+          "question": "چطور وارد حساب شوم؟",
+          "answer": "با شمارهٔ موبایل. یک کد شش‌رقمی پیامک می‌شود و رمز ثابتی لازم نیست."
+        },
+        {
+          "question": "پرداخت کردم ولی سفارش ثبت نشد.",
+          "answer": "اول صفحهٔ سفارش‌ها را ببینید. اگر سفارش هنوز در انتظار پرداخت است و مبلغ از حسابتان کم شده، شمارهٔ سفارش را از صفحهٔ تماس برایمان بفرستید."
+        }
+      ],
+      "cta_title": "جوابتان اینجا نبود؟",
+      "cta_description": "از صفحهٔ تماس بپرسید.",
+      "cta_label": "تماس",
+      "cta_href": "/contact"
+    }
+  },
+  "seo": {
+    "title": "دیماه، کفش زنانه و مردانه",
+    "description": "خرید کفش زنانه و مردانه بر اساس شمارهٔ پا: کتانی، پاشنه‌دار، رسمی، بوت، صندل و گیوه با موجودی واقعی هر شماره."
+  }
+}
