@@ -31,8 +31,8 @@ export function EmptyBox({ title, children, action }: { title: string; children?
   return (
     <div className="mx-auto max-w-md py-14 text-center">
       <svg viewBox="0 0 220 110" className="mx-auto w-40" aria-hidden="true">
-        <path d="M20 44h180v56a6 6 0 0 1-6 6H26a6 6 0 0 1-6-6z" fill="#c5d8e3" /><path d="M20 44h180v12H20z" fill="#9fbccb" />
-        <path d="M34 8h176l-8 24H26z" fill="#7a1f2e" /><circle cx="110" cy="76" r="8" fill="#f7f9f9" />
+        <path d="M20 44h180v56a6 6 0 0 1-6 6H26a6 6 0 0 1-6-6z" className="fill-line" /><path d="M20 44h180v12H20z" className="fill-line" />
+        <path d="M34 8h176l-8 24H26z" className="fill-oxblood" /><circle cx="110" cy="76" r="8" className="fill-page" />
       </svg>
       <h2 className="sign mt-6 text-2xl">{title}</h2>
       {children && <p className="mt-2 text-ink-soft">{children}</p>}

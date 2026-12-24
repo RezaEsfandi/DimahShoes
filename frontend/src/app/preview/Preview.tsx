@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import ContactPage from '@/app/contact/page'
 import { useContent, useReplaceContent } from '@/app/providers'
 import { mergeStorefrontContent, type StorefrontContent } from '@/lib/storefront-content'
+import { themeVariables } from '@/lib/theme'
 import FaqView from '@/views/FaqView'
 import HomeView, { type HomeData } from '@/views/HomeView'
 import InfoView from '@/views/InfoView'
@@ -29,10 +30,12 @@ export default function Preview({ page, panel, home }: { page: PreviewPage; pane
   const content = useContent()
   const replace = useReplaceContent()
   const [hover, setHover] = useState<HTMLElement | null>(null)
+  const [section, setSection] = useState<HTMLElement | null>(null)
   const [editing, setEditing] = useState<{ element: HTMLElement; path: string } | null>(null)
   const [framed, setFramed] = useState(true)
   const latest = useRef(content)
   useEffect(() => { latest.current = content }, [content])
+  useEffect(() => { for (const [name, value] of Object.entries(themeVariables(content.theme))) document.documentElement.style.setProperty(name, value) }, [content.theme])
   const tell = useCallback((message: Json) => window.parent.postMessage({ source: 'dimah-preview', ...message }, panel), [panel])
   const show = useCallback((next: StorefrontContent) => { latest.current = next; replace(next) }, [replace])
 
@@ -42,7 +45,9 @@ export default function Preview({ page, panel, home }: { page: PreviewPage; pane
       if (event.origin !== panel || event.source !== window.parent || typeof event.data !== 'object' || !event.data) return
       if (event.data.type === 'content') show(mergeStorefrontContent(event.data.content))
       if (event.data.type === 'focus' && typeof event.data.path === 'string') {
-        const mark = [...document.querySelectorAll<HTMLElement>('[data-edit]')].find((item) => item.dataset.edit === event.data.path || item.dataset.edit?.startsWith(`${event.data.path}.`))
+        const mark = [...document.querySelectorAll<HTMLElement>('[data-edit]')].find((item) => (event.data.path && item.dataset.edit === event.data.path) || (event.data.path && item.dataset.edit?.startsWith(`${event.data.path}.`)))
+        const place = typeof event.data.section === 'string' ? document.querySelector<HTMLElement>(`[data-section="${CSS.escape(event.data.section)}"]`) : null
+        if (!mark && place) place.scrollIntoView({ block: 'start', behavior: 'smooth' })
         if (mark) { mark.scrollIntoView({ block: 'center', behavior: 'smooth' }); setHover(mark) }
       }
     }
@@ -66,8 +71,8 @@ export default function Preview({ page, panel, home }: { page: PreviewPage; pane
       setEditing(plain ? { element: target.element, path: target.path } : null)
     }
     const stop = (event: Event) => { if (!inside(event)) { event.preventDefault(); event.stopPropagation() } }
-    const onMove = (event: PointerEvent) => { if (!inside(event)) setHover(targetOf(event.target)?.element ?? null) }
-    const onLeave = () => setHover(null)
+    const onMove = (event: PointerEvent) => { if (!inside(event)) { setHover(targetOf(event.target)?.element ?? null); setSection(event.target instanceof Element ? event.target.closest<HTMLElement>('[data-section]') : null) } }
+    const onLeave = () => { setHover(null); setSection(null) }
     document.addEventListener('click', onClick, true)
     document.addEventListener('submit', stop, true)
     document.addEventListener('pointermove', onMove)
@@ -83,6 +88,7 @@ export default function Preview({ page, panel, home }: { page: PreviewPage; pane
     <>
       {page === 'home' && home ? <HomeView content={content} {...home} /> : page === 'faq' ? <FaqView content={content} editing /> : page === 'contact' ? <ContactPage /> : page !== 'home' && <InfoView content={content} name={page} />}
       {hover && !editing && <Frame element={hover} />}
+      {section && !editing && <SectionBar element={section} onMove={(to) => tell({ type: 'move', id: section.dataset.section, to })} />}
       {editing && <TextBox key={editing.path} {...editing} value={String(read(content, editing.path) ?? '')} onClose={() => setEditing(null)}
         onChange={(value) => { show(write(latest.current, editing.path, value)); tell({ type: 'change', path: editing.path, value }) }} />}
     </>
@@ -111,6 +117,20 @@ function Frame({ element }: { element: HTMLElement }) {
   return (
     <div aria-hidden="true" className="pointer-events-none fixed z-[90] rounded border-2 border-[#1668dc]" style={{ top: rect.top - 4, left: rect.left - 4, width: rect.width + 8, height: rect.height + 8 }}>
       <span className="absolute end-0 whitespace-nowrap rounded bg-[#1668dc] px-2 py-0.5 text-xs font-bold text-white" style={rect.top > 34 ? { bottom: '100%' } : { top: 0 }}>{label}</span>
+    </div>
+  )
+}
+
+/** Two arrows on the section under the pointer. It trades places with the neighbour that is really on the page. */
+function SectionBar({ element, onMove }: { element: HTMLElement; onMove: (to: string) => void }) {
+  const rect = useRect(element)
+  if (!element.isConnected) return null
+  const neighbour = (step: 'previousElementSibling' | 'nextElementSibling') => { let next = element[step]; while (next && !(next instanceof HTMLElement && next.dataset.section)) next = next[step]; return (next as HTMLElement | null)?.dataset.section }
+  const move = (to: string) => { onMove(to); setTimeout(() => element.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 150) }
+  const [above, below] = [neighbour('previousElementSibling'), neighbour('nextElementSibling')]
+  return (
+    <div data-editor="" role="group" aria-label="جابه‌جا کردن این بخش" className="fixed z-[92] flex flex-col overflow-hidden rounded-lg bg-[#1668dc] text-white shadow-lg" style={{ left: 14, top: Math.max(96, Math.min(rect.top + 16, window.innerHeight - 110)) }}>
+      {([['بردن بالاتر', '↑', above], ['بردن پایین‌تر', '↓', below]] as const).map(([label, sign, to]) => <button key={label} type="button" title={label} aria-label={label} disabled={!to} onClick={() => to && move(to)} className="grid h-11 w-11 place-items-center text-2xl hover:bg-black/20 disabled:opacity-30">{sign}</button>)}
     </div>
   )
 }

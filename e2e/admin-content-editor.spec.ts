@@ -119,6 +119,58 @@ test('a text written on the page reaches shoppers after publishing', async ({ br
   await write(old)
 })
 
+test('colours, fonts and the order of sections are chosen in the panel and reach the shop', async ({ browser, page }) => {
+  test.setTimeout(60_000)
+  await signInRealStaff(page)
+  await page.goto(`${admin}/site-content`)
+  await opened(page)
+  const publish = async () => { await page.getByRole('button', { name: 'انتشار' }).click(); await expect(status(page)).toContainText('منتشر شد') }
+  const all = () => page.getByRole('button', { name: 'همهٔ بخش‌ها' }).click()
+  const order = (frame: { locator: Page['locator'] }) => frame.locator('[data-section]').evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.section))
+
+  await page.getByRole('button', { name: 'رنگ و فونت' }).click()
+  await page.getByRole('button', { name: 'سبز بطری' }).click()
+  await page.getByLabel('فونت عنوان‌ها').selectOption('kufi')
+  await expect(site(page).locator('.btn-main').first()).toHaveCSS('background-color', 'rgb(31, 74, 58)')
+  await expect(site(page).getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Heading Kufi/)
+  // Too light for white text, so it settles on the nearest readable shade.
+  await page.getByLabel('کد رنگ حراج').fill('#ffd000')
+  await expect(page.getByText('تیره‌تر شد تا نوشتهٔ رویش خوانا بماند')).toBeVisible()
+  await expect(page.getByLabel('کد رنگ حراج')).not.toHaveValue('#ffd000')
+
+  await all()
+  const before = await order(site(page) as never)
+  await site(page).locator('[data-section="best_sellers"] h2').hover()
+  await site(page).getByRole('button', { name: 'بردن بالاتر' }).click()
+  await expect.poll(() => order(site(page) as never)).toEqual(['hero', 'best_sellers', 'departments', ...before.slice(3)])
+  await page.getByRole('button', { name: 'پایین‌تر بردن معرفی فروشگاه' }).click()
+  await page.getByRole('button', { name: 'پنهان کردن پایتان چند است؟' }).click()
+  await publish()
+
+  const shop = await browser.newPage()
+  const errors = watchErrors(shop)
+  await shop.goto(store)
+  await expect(shop.locator('.btn-main').first()).toHaveCSS('background-color', 'rgb(31, 74, 58)')
+  await expect(shop.locator('meta[name=theme-color]')).toHaveAttribute('content', '#1f4a3a')
+  expect(await shop.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter((face) => face.status === 'loaded').map((face) => face.family) })).toContain('Heading Kufi')
+  expect((await order(shop)).slice(0, 3)).toEqual(['hero', 'best_sellers', 'departments'])
+  expect(await order(shop)).not.toContain('size')
+  await shop.goto(`${store}/products`)
+  await expect(shop.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /Heading Kufi/)
+  expect(errors).toEqual([])
+  await shop.close()
+
+  await page.getByRole('button', { name: 'رنگ و فونت' }).click()
+  await page.getByRole('button', { name: 'زرشکی و طلایی' }).click()
+  await page.getByLabel('فونت عنوان‌ها').selectOption('markazi')
+  await all()
+  await page.getByRole('button', { name: 'بالاتر بردن دسته‌ها' }).click()
+  await page.getByRole('button', { name: 'بالاتر بردن معرفی فروشگاه' }).click()
+  await page.getByRole('button', { name: 'نشان دادن پایتان چند است؟' }).click()
+  await publish()
+  expect(await order(site(page) as never)).toEqual(before)
+})
+
 test('the trust seal pasted in the panel shows in the footer and tells eNAMAD our address', async ({ browser, page }) => {
   const seal = 'https://trustseal.enamad.ir/?id=12345&Code=AbC123xyz789'
   const save = async (code: string, meta: string) => {

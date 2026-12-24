@@ -1,14 +1,28 @@
 @import '@fontsource-variable/markazi-text/wght.css';
 @import '@fontsource-variable/vazirmatn/wght.css';
+@import '@fontsource-variable/estedad/wght.css';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* The choices for headings, drawn to the height of the first one so a change of face never breaks the layout.
+   The browser only downloads the face a shop actually uses. */
+@font-face { font-family: 'Heading Vazirmatn'; font-weight: 100 900; font-display: swap; size-adjust: 77%; src: url('../../node_modules/@fontsource-variable/vazirmatn/files/vazirmatn-arabic-wght-normal.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Heading Vazirmatn'; font-weight: 100 900; font-display: swap; size-adjust: 77%; src: url('../../node_modules/@fontsource-variable/vazirmatn/files/vazirmatn-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF; }
+@font-face { font-family: 'Heading Estedad'; font-weight: 100 900; font-display: swap; size-adjust: 79%; src: url('../../node_modules/@fontsource-variable/estedad/files/estedad-arabic-wght-normal.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Heading Estedad'; font-weight: 100 900; font-display: swap; size-adjust: 79%; src: url('../../node_modules/@fontsource-variable/estedad/files/estedad-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF; }
+@font-face { font-family: 'Heading Naskh'; font-weight: 400 700; font-display: swap; size-adjust: 82%; src: url('../../node_modules/@fontsource-variable/noto-naskh-arabic/files/noto-naskh-arabic-arabic-wght-normal.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Heading Naskh'; font-weight: 400 700; font-display: swap; size-adjust: 82%; src: url('../../node_modules/@fontsource-variable/noto-naskh-arabic/files/noto-naskh-arabic-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF; }
+@font-face { font-family: 'Heading Kufi'; font-weight: 100 900; font-display: swap; size-adjust: 69%; src: url('../../node_modules/@fontsource-variable/noto-kufi-arabic/files/noto-kufi-arabic-arabic-wght-normal.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Heading Kufi'; font-weight: 100 900; font-display: swap; size-adjust: 69%; src: url('../../node_modules/@fontsource-variable/noto-kufi-arabic/files/noto-kufi-arabic-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF; }
+@font-face { font-family: 'Heading Lalezar'; font-weight: 400 900; font-display: swap; size-adjust: 92%; src: url('../../node_modules/@fontsource/lalezar/files/lalezar-arabic-400-normal.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'Heading Lalezar'; font-weight: 400 900; font-display: swap; size-adjust: 92%; src: url('../../node_modules/@fontsource/lalezar/files/lalezar-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF; }
+
 @layer base {
   html { scroll-behavior: smooth; scroll-padding-top: 7rem; }
   body { @apply bg-page font-sans text-[15px] leading-7 text-ink antialiased; overflow-x: clip; }
-  ::selection { background: #c8ad7c; color: #211a1c; }
+  ::selection { background: rgb(var(--c-accent)); color: rgb(var(--c-dark)); }
   :focus-visible { outline: 3px solid #1f2d40; outline-offset: 2px; }
   h1, h2, h3 { text-wrap: balance; }
   button { @apply cursor-pointer disabled:cursor-not-allowed; }
@@ -19,7 +33,8 @@
 
 @layer components {
   .shop { @apply mx-auto w-full max-w-shop px-4 sm:px-6 lg:px-8; }
-  .sign { @apply font-sign font-semibold leading-[1.1]; }
+  .sign { @apply font-sign leading-[1.1]; font-weight: var(--heading-weight); }
+  .font-sign { font-synthesis: none; }
   .btn { @apply inline-flex min-h-[46px] items-center justify-center gap-2 rounded px-5 text-[15px] font-bold transition-colors disabled:opacity-45; }
   .btn-main { @apply btn bg-oxblood text-white hover:bg-oxblood-deep; }
   .btn-line { @apply btn border border-ink/70 hover:bg-ink hover:text-white; }
@@ -75,8 +90,8 @@
   .zoom:hover img { transform: scale(1.9); }
 }
 
-.eyelet { width: 22px; height: 22px; border-radius: 50%; border: 6px solid #c8ad7c; background: #211a1c; box-shadow: inset 0 0 0 1px #8d7549; }
-.lace path, .bow path { fill: none; stroke: #5e1a27; stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.eyelet { width: 22px; height: 22px; border-radius: 50%; border: 6px solid rgb(var(--c-accent)); background: rgb(var(--c-dark)); box-shadow: inset 0 0 0 1px color-mix(in oklab, rgb(var(--c-accent)), black 35%); }
+.lace path, .bow path { fill: none; stroke: rgb(var(--c-primary)); stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .lace .over { stroke: #fff; stroke-width: 12; }
 .bow path { stroke-width: 5; }
 @supports (animation-timeline: view()) {

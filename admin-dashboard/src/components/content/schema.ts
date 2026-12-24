@@ -3,7 +3,7 @@ export type Value = string | boolean | number | Content | Value[]
 export interface Content { [key: string]: Value }
 export type Kind = 'text' | 'long' | 'amount' | 'image' | 'toggle' | 'link' | 'list'
 export interface Field { path: string; label: string; kind: Kind; help?: string; fields?: Field[]; blank?: Content; code?: boolean }
-export interface Block { id: string; label: string; help?: string; fields: Field[]; elsewhere?: { to: string; label: string } }
+export interface Block { id: string; section?: string; label: string; help?: string; fields: Field[]; elsewhere?: { to: string; label: string } }
 
 const text = (path: string, label: string, help?: string): Field => ({ path, label, kind: 'text', help })
 const long = (path: string, label: string, help?: string): Field => ({ path, label, kind: 'long', help })
@@ -29,16 +29,17 @@ const contact: Block = { id: 'contact', label: 'تلفن، نشانی و شبک�
 
 export const PAGES: { id: string; label: string; blocks: Block[] }[] = [
   { id: 'home', label: 'صفحهٔ اول', blocks: [
-    { id: 'home.hero', label: 'ویترین بالای صفحه', elsewhere: { to: '/products', label: 'کفش‌های ویترین از محصولات می‌آیند' }, fields: [
+    { id: 'home.hero', section: 'hero', label: 'ویترین بالای صفحه', elsewhere: { to: '/products', label: 'کفش‌های ویترین از محصولات می‌آیند' }, fields: [
       toggle('home.hero.enabled'), text('home.hero.title', 'عنوان'), long('home.hero.description', 'متن'),
       { ...toggle('home.hero.live', 'ویترین زنده'), help: 'روشن: کفش‌های موجود هر شماره جلو می‌آیند. خاموش: عکس ثابت زیر دیده می‌شود.' },
       image('home.hero.image', 'عکس ثابت'), text('home.hero.primary_label', 'پیوند اول کنار عکس ثابت'), link('home.hero.primary_href'), text('home.hero.secondary_label', 'پیوند دوم کنار عکس ثابت'), link('home.hero.secondary_href')] },
-    { id: 'home.categories', label: 'دسته‌ها', elsewhere: { to: '/categories', label: 'ساختن و تغییر دسته‌ها' }, fields: [text('home.categories_title', 'عنوان'), long('home.categories_subtitle', 'متن زیر عنوان')] },
-    { id: 'home.best_sellers', label: 'کفش‌های پیشنهادی', elsewhere: { to: '/products', label: 'محصول‌های «ویژه» اینجا می‌آیند' }, fields: [toggle('home.best_sellers.enabled'), text('home.best_sellers.title', 'عنوان'), long('home.best_sellers.subtitle', 'متن زیر عنوان'), text('home.best_sellers.link_label', 'نوشتهٔ پیوند'), link('home.best_sellers.href')] },
-    { id: 'home.seasonal', label: 'بنر فصل', fields: banner('home.seasonal') },
-    { id: 'home.story', label: 'معرفی فروشگاه', help: 'عکس این بخش در صفحهٔ ورود هم می‌آید.', fields: banner('home.story') },
-    { id: 'home.testimonials', label: 'نظر خریدارها', elsewhere: { to: '/reviews', label: 'تأیید نظرها' }, fields: [toggle('home.testimonials.enabled'), text('home.testimonials.title', 'عنوان')] },
-    { id: 'benefits', label: 'قبل از خرید بدانید', help: 'این‌ها در صفحهٔ هر محصول هم می‌آیند.', fields: [text('home.benefits_title', 'عنوان'), list('benefits', 'نکته‌ها', [text('title', 'عنوان'), long('description', 'توضیح'), toggle('enabled')], { title: 'نکتهٔ تازه', description: '', icon: 'shield', enabled: true })] },
+    { id: 'home.categories', section: 'departments', label: 'دسته‌ها', elsewhere: { to: '/categories', label: 'ساختن و تغییر دسته‌ها' }, fields: [toggle('home.categories_enabled'), text('home.categories_title', 'عنوان'), long('home.categories_subtitle', 'متن زیر عنوان')] },
+    { id: 'home.best_sellers', section: 'best_sellers', label: 'کفش‌های پیشنهادی', elsewhere: { to: '/products', label: 'محصول‌های «ویژه» اینجا می‌آیند' }, fields: [toggle('home.best_sellers.enabled'), text('home.best_sellers.title', 'عنوان'), long('home.best_sellers.subtitle', 'متن زیر عنوان'), text('home.best_sellers.link_label', 'نوشتهٔ پیوند'), link('home.best_sellers.href')] },
+    { id: 'home.seasonal', section: 'seasonal', label: 'بنر فصل', fields: banner('home.seasonal') },
+    { id: 'home.size', section: 'size', label: 'پایتان چند است؟', help: 'به خریدار کمک می‌کند شمارهٔ پایش را از طول پا پیدا کند.', fields: [toggle('home.size_enabled')] },
+    { id: 'home.story', section: 'story', label: 'معرفی فروشگاه', help: 'عکس این بخش در صفحهٔ ورود هم می‌آید.', fields: banner('home.story') },
+    { id: 'home.testimonials', section: 'testimonials', label: 'نظر خریدارها', elsewhere: { to: '/reviews', label: 'تأیید نظرها' }, fields: [toggle('home.testimonials.enabled'), text('home.testimonials.title', 'عنوان')] },
+    { id: 'benefits', section: 'benefits', label: 'قبل از خرید بدانید', help: 'این‌ها در صفحهٔ هر محصول هم می‌آیند.', fields: [text('home.benefits_title', 'عنوان'), list('benefits', 'نکته‌ها', [text('title', 'عنوان'), long('description', 'توضیح'), toggle('enabled')], { title: 'نکتهٔ تازه', description: '', icon: 'shield', enabled: true })] },
   ] },
   { id: 'about', label: 'دربارهٔ ما', blocks: [info('about', 'دربارهٔ ما')] },
   { id: 'contact', label: 'تماس', blocks: [{ id: 'pages.contact', label: 'صفحهٔ تماس', fields: [text('pages.contact.title', 'عنوان'), long('pages.contact.description', 'متن'), text('pages.contact.form_title', 'عنوان فرم'), long('pages.contact.form_description', 'راهنمای فرم')] }, contact] },
@@ -51,6 +52,7 @@ export const PAGES: { id: string; label: string; blocks: Block[] }[] = [
 
 /** Seen on every page. */
 export const SHARED: Block[] = [
+  { id: 'theme', label: 'رنگ و فونت', help: 'هر تغییر را همان لحظه روی سایت می‌بینید.', fields: [] },
   { id: 'announcement', label: 'نوار بالای سایت', fields: [toggle('announcement.enabled'), long('announcement.text', 'متن'), link('announcement.href')] },
   { id: 'brand', label: 'نام و نشان فروشگاه', fields: [text('brand.name', 'نام فروشگاه'), image('brand.logo', 'نشان (لوگو)', 'خالی باشد، نام فروشگاه نوشته می‌شود.'), text('brand.logo_alt', 'نام نشان برای نابینایان')] },
   { id: 'navigation', label: 'منو', elsewhere: { to: '/categories', label: 'دسته‌های منو' }, fields: [toggle('navigation_auto_categories', 'دسته‌ها در منو باشند'),

@@ -7,6 +7,14 @@
     "logo": "",
     "logo_alt": "دیماه"
   },
+  "theme": {
+    "primary": "#5e1a27",
+    "accent": "#c8ad7c",
+    "dark": "#211a1c",
+    "sale": "#a01f36",
+    "heading_font": "markazi",
+    "body_font": "vazirmatn"
+  },
   "contact": {
     "phone": "",
     "mobile": "",
@@ -99,6 +107,18 @@
     "enamad_meta": ""
   },
   "home": {
+    "order": [
+      "hero",
+      "departments",
+      "best_sellers",
+      "seasonal",
+      "size",
+      "story",
+      "testimonials",
+      "benefits"
+    ],
+    "categories_enabled": true,
+    "size_enabled": true,
     "categories_title": "دنبال چه کفشی هستید؟",
     "categories_subtitle": "",
     "benefits_title": "قبل از خرید بدانید",

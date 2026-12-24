@@ -7,6 +7,12 @@
     direction: rtl;
   }
 
+  /* The rule above also beats the dir attribute, which turned codes and addresses around. */
+  [dir='ltr'],
+  [dir='ltr'] * {
+    direction: ltr;
+  }
+
   body {
     font-family: 'Vazirmatn Variable', Tahoma, sans-serif;
     background-color: #f8fafc;

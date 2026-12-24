@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import CategoryWall from '@/components/shop/CategoryWall'
 import FootSizer from '@/components/shop/FootSizer'
 import LaceList from '@/components/shop/LaceList'
@@ -45,9 +46,8 @@ export default function HomeView({ content, categories, featured, stocked, revie
   shoes.sort((a, b) => turn.get(a)! - turn.get(b)! || rank(a.department) - rank(b.department))
   const departments = categories.filter((item) => shoes.some((shoe) => shoe.department === item.slug)).map(({ slug, name, sizes: run }) => ({ slug, name, sizes: run }))
 
-  return (
-    <>
-      {home.hero.enabled && (shoes.length ? <Showcase title={home.hero.title} description={home.hero.description} shoes={shoes} departments={departments} sizes={sizes} /> : (
+  const sections: Record<string, ReactNode> = {
+    hero: home.hero.enabled && (shoes.length ? <Showcase title={home.hero.title} description={home.hero.description} shoes={shoes} departments={departments} sizes={sizes} /> : (
         <section className="bg-well">
           <div className={`relative ${isPhoto(home.hero.image) ? 'lg:min-h-[560px]' : ''}`}>
           {isPhoto(home.hero.image) && <Image src={mediaUrl(home.hero.image)} alt="" data-edit="home.hero.image" width={2000} height={1000} priority sizes="(min-width: 1024px) 60vw, 100vw" className="h-[46vw] w-full object-cover lg:absolute lg:inset-y-0 lg:end-0 lg:h-full lg:w-[58%]" />}
@@ -65,17 +65,17 @@ export default function HomeView({ content, categories, featured, stocked, revie
           </div>
           <div className="border-t border-ink bg-white"><div className="shop"><SizeRuler /></div></div>
         </section>
-      ))}
+      )),
 
-      {categories.length > 0 && (
+    departments: home.categories_enabled && categories.length > 0 && (
         <section className="shop pt-20" aria-labelledby="departments">
           <h2 id="departments" data-edit="home.categories_title" className="sign text-4xl sm:text-6xl">{home.categories_title}</h2>
           {home.categories_subtitle && <p data-edit="home.categories_subtitle" className="mt-2 text-ink-soft">{home.categories_subtitle}</p>}
           <div data-manage="categories" className="mt-8 space-y-14">{categories.map((department, index) => <CategoryWall key={department.id} department={department} index={index} />)}</div>
         </section>
-      )}
+      ),
 
-      {home.best_sellers.enabled && featured.length > 0 && (
+    best_sellers: home.best_sellers.enabled && featured.length > 0 && (
         <section className="shop pt-24" aria-labelledby="counter">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
             <div><h2 id="counter" data-edit="home.best_sellers.title" className="sign text-3xl sm:text-5xl">{home.best_sellers.title}</h2>{home.best_sellers.subtitle && <p data-edit="home.best_sellers.subtitle" className="mt-1 text-ink-soft">{home.best_sellers.subtitle}</p>}</div>
@@ -83,9 +83,9 @@ export default function HomeView({ content, categories, featured, stocked, revie
           </div>
           <div className="mt-7 grid grid-cols-2 gap-x-3 gap-y-9 sm:gap-x-5 lg:grid-cols-4">{featured.slice(0, 8).map((product) => <ProductCard key={product.id} product={product} />)}</div>
         </section>
-      )}
+      ),
 
-      {home.seasonal.enabled && seasonal !== null && (
+    seasonal: home.seasonal.enabled && seasonal !== null && (
         <section className="mt-24 overflow-hidden bg-oxblood text-white">
           <div className="shop grid items-end gap-x-10 lg:grid-cols-[1fr_1.5fr]">
             <div className="pt-14 lg:pb-16 lg:pt-20">
@@ -97,11 +97,11 @@ export default function HomeView({ content, categories, featured, stocked, revie
             {home.seasonal.image && <Image src={mediaUrl(home.seasonal.image)} alt="" data-edit="home.seasonal.image" width={1600} height={900} sizes="(min-width: 1024px) 60vw, 100vw" className={isPhoto(home.seasonal.image) ? 'my-10 aspect-[16/10] w-full object-cover lg:my-0' : 'mx-auto -mb-[12%] -mt-[16%] w-full max-w-[760px] object-contain lg:-mt-[10%]'} />}
           </div>
         </section>
-      )}
+      ),
 
-      {sizes.length > 0 && <section id="size" className="shop scroll-mt-6 pt-24"><FootSizer /></section>}
+    size: home.size_enabled && sizes.length > 0 && <section id="size" className="shop scroll-mt-6 pt-24"><FootSizer /></section>,
 
-      {home.story.enabled && (
+    story: home.story.enabled && (
         <section className="shop grid items-center gap-8 pt-24 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
           {home.story.image && <Image src={mediaUrl(home.story.image)} alt="" data-edit="home.story.image" width={1400} height={1000} sizes="(min-width: 1024px) 50vw, 100vw" className="w-full" />}
           <div>
@@ -111,9 +111,9 @@ export default function HomeView({ content, categories, featured, stocked, revie
             {home.story.cta_label && story && <Link href={story} data-edit="home.story.cta_label" className="link mt-5 inline-block">{home.story.cta_label}</Link>}
           </div>
         </section>
-      )}
+      ),
 
-      {home.testimonials.enabled && reviews.length > 0 && (
+    testimonials: home.testimonials.enabled && reviews.length > 0 && (
         <section className="shop pt-24">
           <h2 data-edit="home.testimonials.title" className="sign text-3xl sm:text-5xl">{home.testimonials.title}</h2>
           <div data-manage="reviews" className="mt-6 grid gap-x-10 gap-y-8 md:grid-cols-3">
@@ -125,14 +125,15 @@ export default function HomeView({ content, categories, featured, stocked, revie
             ))}
           </div>
         </section>
-      )}
+      ),
 
-      {content.benefits.some((item) => item.enabled) && (
+    benefits: content.benefits.some((item) => item.enabled) && (
         <section className="shop pt-24" aria-labelledby="before">
           <h2 id="before" data-edit="home.benefits_title" className="sign text-3xl sm:text-5xl">{home.benefits_title}</h2>
           <div className="mt-9"><LaceList items={content.benefits.map((item, index) => ({ ...item, edit: `benefits.${index}` })).filter((item) => item.enabled)} /></div>
         </section>
-      )}
-    </>
-  )
+      ),
+  }
+  // The order is the shop's own choice; the marks let the panel's preview move a section where it stands.
+  return home.order.map((id) => sections[id] && <div key={id} data-section={id}>{sections[id]}</div>)
 }

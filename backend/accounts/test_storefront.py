@@ -102,6 +102,26 @@ class StorefrontContentTests(TestCase):
         self.assertEqual(data['home']['categories_title'], 'عنوان من')
         self.assertNotIn('categories', data['home'])
 
+    def test_theme_accepts_only_readable_colours_and_known_fonts(self):
+        self.client.force_authenticate(self.admin)
+        save = lambda **theme: self.client.put(self.admin_url, {'theme': theme}, format='json')
+        self.assertEqual(save(primary='#1F4A3A', heading_font='kufi').status_code, 200)
+        theme = self.client.get(self.public_url).data['theme']
+        self.assertEqual((theme['primary'], theme['heading_font'], theme['accent']), ('#1f4a3a', 'kufi', '#c8ad7c'))
+        for bad in ({'primary': '#ffee00'}, {'sale': '#ff9999'}, {'dark': '#cccccc'}, {'accent': '#3a2a20'}, {'primary': 'red'}, {'primary': '#5e1a27;}'},
+                    {'primary': 5}, {'heading_font': 'comic'}, {'heading_font': ['kufi']}, {'body_font': "x'; }"}, {'body_font': 'naskh'}):
+            self.assertEqual(save(**bad).status_code, 400, bad)
+
+    def test_home_sections_can_be_reordered_and_none_is_lost(self):
+        self.client.force_authenticate(self.admin)
+        save = lambda order: self.client.put(self.admin_url, {'home': {'order': order}}, format='json')
+        self.assertEqual(save(['story', 'hero']).status_code, 200)
+        order = self.client.get(self.public_url).data['home']['order']
+        self.assertEqual(order[:2], ['story', 'hero'])
+        self.assertEqual(sorted(order), sorted(DEFAULT_CONTENT['home']['order']))
+        for bad in (['hero', 'hero'], ['nope'], 'hero', [1], [['hero']]):
+            self.assertEqual(save(bad).status_code, 400, bad)
+
     def test_enamad_code_is_reduced_to_its_two_identifiers(self):
         self.client.force_authenticate(self.admin)
         save = lambda **footer: self.client.put(self.admin_url, {'footer': footer}, format='json')

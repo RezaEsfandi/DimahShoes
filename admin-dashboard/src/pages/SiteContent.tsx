@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, ChevronLeft, Eye, EyeOff, Monitor, Smartphone, Undo2 } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, ChevronLeft, Eye, EyeOff, Monitor, Smartphone, Undo2 } from 'lucide-react'
 import Fields, { type LinkChoice } from '../components/content/Fields'
+import Theme from '../components/content/Theme'
 import { blockFor, getAt, PAGES, setAt, SHARED, type Block, type Content, type Value } from '../components/content/schema'
 import { apiClient, STOREFRONT_ORIGIN } from '../utils/api'
 
@@ -69,6 +70,15 @@ export default function SiteContent() {
     now.current = next
     setContent(next); setNotice(''); setError('')
   }, [])
+  /** Puts a home section where another one stands; those between them shift along. */
+  const place = useCallback((id: string, to: string) => {
+    const order = getAt(now.current ?? undefined, 'home.order') as string[] | undefined
+    if (!order || id === to || !order.includes(id) || !order.includes(to)) return
+    const target = order.indexOf(to)
+    const next = order.filter(item => item !== id)
+    next.splice(target, 0, id)
+    change('home.order', next)
+  }, [change])
   const undo = () => { const last = past.current.pop(); if (last) setContent(last.content) }
 
   useEffect(() => { if (content && published) writeDraft(dirty ? content : null) }, [content, published, dirty])
@@ -87,16 +97,17 @@ export default function SiteContent() {
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== STOREFRONT_ORIGIN || event.source !== frame.current?.contentWindow || event.data?.source !== 'dimah-preview') return
-      const { type, path, value, to } = event.data
+      const { type, path, value, to, id } = event.data
       if (type === 'ready') { setOpened(event.data.page); setSlow(false) }
       // The shop's window may only change texts that already exist, never add or replace whole parts.
       if (type === 'change' && typeof path === 'string' && typeof value === 'string' && typeof getAt(now.current ?? undefined, path) === 'string') { fromPage.current = true; change(path, value) }
       if (type === 'select' && typeof path === 'string') { const found = blockFor(page, path); if (found) { setBlock(found); setActive(path); setElsewhere('') } }
+      if (type === 'move' && typeof id === 'string' && typeof to === 'string') place(id, to)
       if (type === 'manage' && typeof to === 'string' && /^(categories|reviews|products\/edit\/\d+)$/.test(to)) { setElsewhere(to); setBlock(null); setActive('') }
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [page, change])
+  }, [page, change, place])
 
   useEffect(() => { setSlow(false); const timer = setTimeout(() => setSlow(true), 12_000); return () => clearTimeout(timer) }, [page])
   useEffect(() => {
@@ -126,13 +137,22 @@ export default function SiteContent() {
   }
   const discard = () => { if (confirm('همهٔ تغییرهای منتشرنشده کنار گذاشته شود؟')) { setContent(published); past.current = []; setNotice(''); setError('') } }
 
-  const open = (next: Block) => { setBlock(next); setActive(''); setElsewhere(''); send({ type: 'focus', path: next.fields.find(field => field.kind !== 'toggle')?.path ?? next.fields[0].path }) }
-  const pageBlocks = useMemo(() => PAGES.find(item => item.id === page)?.blocks ?? [], [page])
-  const row = (item: Block) => {
+  const open = (next: Block) => { setBlock(next); setActive(''); setElsewhere(''); send({ type: 'focus', path: next.fields.find(field => field.kind !== 'toggle')?.path ?? next.fields[0]?.path ?? '', section: next.section }) }
+  const order = getAt(content ?? undefined, 'home.order') as string[] | undefined
+  const pageBlocks = useMemo(() => {
+    const blocks = PAGES.find(item => item.id === page)?.blocks ?? []
+    return order ? [...blocks].sort((a, b) => order.indexOf(a.section ?? '') - order.indexOf(b.section ?? '')) : blocks
+  }, [page, order])
+  const [held, setHeld] = useState('')
+  const row = (item: Block, index: number, all: Block[]) => {
     const flag = item.fields.find(field => field.kind === 'toggle' && /enabled$/.test(field.path))
+    const [above, below] = item.section ? [all[index - 1]?.section, all[index + 1]?.section] : []
     const shown = !flag || !content || getAt(content, flag.path) !== false
-    return <li key={item.id} className="flex items-center">
-      <button type="button" onClick={() => open(item)} className={`flex min-w-0 flex-1 items-center justify-between gap-2 px-4 py-3 text-start hover:bg-gray-50 ${shown ? '' : 'text-gray-400'}`}><span className="truncate">{item.label}</span><ChevronLeft className="h-4 w-4 shrink-0 text-gray-400" /></button>
+    return <li key={item.id} draggable={Boolean(item.section)} onDragStart={event => { setHeld(item.section ?? ''); event.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => setHeld('')}
+      onDragOver={event => { if (held && item.section) event.preventDefault() }} onDrop={event => { event.preventDefault(); if (held && item.section) place(held, item.section); setHeld('') }}
+      className={`flex items-center ${item.section ? 'cursor-grab' : ''} ${held && held === item.section ? 'opacity-40' : ''}`}>
+      <button type="button" onClick={() => open(item)} className={`flex min-w-0 flex-1 items-center justify-between gap-2 px-4 py-3 text-start hover:bg-gray-50 ${shown ? '' : 'text-gray-400'}`}><span className="truncate">{item.label}</span>{!item.section && <ChevronLeft className="h-4 w-4 shrink-0 text-gray-400" />}</button>
+      {item.section && ([['بالاتر', ArrowUp, above], ['پایین‌تر', ArrowDown, below]] as const).map(([label, Icon, to]) => <button key={label} type="button" title={label} aria-label={`${label} بردن ${item.label}`} disabled={!to} onClick={() => to && place(item.section!, to)} className="px-1.5 py-3 text-gray-500 hover:text-gray-900 disabled:opacity-25"><Icon className="h-4 w-4" /></button>)}
       {flag && <button type="button" title={shown ? 'پنهان کردن' : 'نشان دادن'} aria-label={`${shown ? 'پنهان کردن' : 'نشان دادن'} ${item.label}`} onClick={() => change(flag.path, !shown)} className="p-3 text-gray-500 hover:text-gray-900">{shown ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}</button>}
     </li>
   }
@@ -161,10 +181,10 @@ export default function SiteContent() {
           <button type="button" onClick={() => { setBlock(null); setActive('') }} className="flex items-center gap-1 text-sm text-gray-600 hover:underline"><ArrowRight className="h-4 w-4" />همهٔ بخش‌ها</button>
           <h2 className="mt-3 text-xl font-bold">{block.label}</h2>
           {block.help && <p className="mt-1 text-sm leading-6 text-gray-600">{block.help}</p>}
-          <div className="mt-5"><Fields key={block.id} fields={block.fields} content={content} onChange={change} choices={choices} onUpload={(file, apply) => void upload(file, apply)} busy={Boolean(busy)} active={active} /></div>
+          <div className="mt-5">{block.id === 'theme' ? <Theme content={content} onChange={change} /> : <Fields key={block.id} fields={block.fields} content={content} onChange={change} choices={choices} onUpload={(file, apply) => void upload(file, apply)} busy={Boolean(busy)} active={active} />}</div>
           {block.elsewhere && <button type="button" onClick={() => navigate(block.elsewhere!.to)} className="mt-6 text-sm font-semibold text-primary-700 hover:underline">{block.elsewhere.label}</button>}
         </div> : <>
-          <p className="border-b bg-primary-50 px-4 py-3 text-sm leading-6">روی هر نوشته یا عکس سایت بزنید و همان‌جا عوضش کنید. یا یک بخش را از اینجا انتخاب کنید.</p>
+          <p className="border-b bg-primary-50 px-4 py-3 text-sm leading-6">روی هر نوشته یا عکس سایت بزنید و همان‌جا عوضش کنید. یا یک بخش را از اینجا انتخاب کنید. بخش‌های صفحهٔ اول را با کشیدن یا فلش جابه‌جا کنید.</p>
           <h2 className="px-4 pt-4 text-sm font-bold text-gray-500">این صفحه</h2><ul className="divide-y">{pageBlocks.map(row)}</ul>
           <h2 className="border-t px-4 pt-4 text-sm font-bold text-gray-500">همهٔ صفحه‌ها</h2><ul className="divide-y">{SHARED.filter(item => page !== 'contact' || item.id !== 'contact-shared').map(row)}</ul>
         </>}

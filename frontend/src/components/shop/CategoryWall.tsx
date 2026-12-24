@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { isPhoto, mediaUrl, type Category } from '@/lib/catalog'
 
-const TONES = ['bg-[#ead8da]', 'bg-[#d3dde3]', 'bg-[#dbe2d6]', 'bg-[#e5dcc9]']
+const TONES = ['bg-[color-mix(in_oklab,rgb(var(--c-primary))_15%,white)]', 'bg-[#d3dde3]', 'bg-[#dbe2d6]', 'bg-[#e5dcc9]']
 
 /** One department as a row of doors. Narrow doors show a slice of shoe; the open one shows all of it. */
 export default function CategoryWall({ department, index }: { department: Category; index: number }) {

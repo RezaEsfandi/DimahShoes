@@ -21,6 +21,7 @@ BODY = ('text', 12000)
 LINK = ('link', 2048)
 IMAGE = ('image', 2048)
 BOOL = ('bool', None)
+SECTIONS = ('hero', 'departments', 'best_sellers', 'seasonal', 'size', 'story', 'testimonials', 'benefits')
 LINK_ITEM = {'label': SHORT, 'href': LINK}
 BANNER = {'enabled': BOOL, 'eyebrow': SHORT, 'title': SHORT, 'description': TEXT, 'image': IMAGE,
           'cta_label': SHORT, 'cta_href': LINK}
@@ -29,6 +30,9 @@ PAGE = {'enabled': BOOL, 'title': SHORT, 'eyebrow': SHORT, 'description': TEXT, 
 SCHEMA = {
     'version': ('version', None),
     'brand': {'name': SHORT, 'tagline': SHORT, 'description': TEXT, 'logo': IMAGE, 'logo_alt': SHORT},
+    'theme': {'primary': ('colour', 'white'), 'sale': ('colour', 'white'), 'dark': ('colour', 'white'), 'accent': ('colour', 'dark'),
+              'heading_font': ('choice', ('markazi', 'vazirmatn', 'estedad', 'naskh', 'kufi', 'lalezar')),
+              'body_font': ('choice', ('vazirmatn', 'estedad'))},
     'contact': {'phone': SHORT, 'mobile': SHORT, 'email': SHORT, 'address': TEXT, 'hours': TEXT,
                 'instagram': LINK, 'telegram': LINK, 'whatsapp': LINK},
     'announcement': {'enabled': BOOL, 'text': TEXT, 'href': LINK},
@@ -40,6 +44,7 @@ SCHEMA = {
                'customer_links': [LINK_ITEM], 'about_links': [LINK_ITEM],
                'enamad': ('enamad', 2000), 'enamad_meta': ('enamad_meta', 300)},
     'home': {
+        'order': ('order', SECTIONS), 'categories_enabled': BOOL, 'size_enabled': BOOL,
         'categories_title': SHORT, 'categories_subtitle': TEXT,
         'benefits_title': SHORT, 'benefits_subtitle': TEXT,
         'hero': {'enabled': BOOL, 'eyebrow': SHORT, 'title': SHORT, 'description': TEXT, 'image': IMAGE,
@@ -111,6 +116,33 @@ def _enamad_meta(value, path):
     return found[1] if found else ''
 
 
+def contrast(first, second):
+    """WCAG contrast ratio of two #rrggbb colours."""
+    def light(colour):
+        parts = [int(colour[at:at + 2], 16) / 255 for at in (1, 3, 5)]
+        parts = [part / 12.92 if part <= 0.03928 else ((part + 0.055) / 1.055) ** 2.4 for part in parts]
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+    high, low = sorted((light(first), light(second)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def _colour(value, path):
+    if not isinstance(value, str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', value, re.ASCII):
+        _fail(path, 'رنگ را مثل #5e1a27 وارد کنید.')
+    return value.lower()
+
+
+def _check_theme(content):
+    """White text sits on the first three colours and dark text on the accent, so each pair has to stay readable."""
+    theme = content['theme']
+    for key in ('primary', 'sale', 'dark'):
+        if contrast(theme[key], '#ffffff') < 4.5:
+            _fail(f'theme.{key}', 'این رنگ خیلی روشن است و نوشته رویش خوانده نمی‌شود. تیره‌ترش کنید.')
+    if contrast(theme['accent'], theme['dark']) < 4.5:
+        _fail('theme.accent', 'رنگ دوم با نوشتهٔ تیره خوانا نیست. روشن‌ترش کنید.')
+    return content
+
+
 def _validate(value, schema, path=''):
     if isinstance(schema, dict):
         if not isinstance(value, dict):
@@ -128,6 +160,17 @@ def _validate(value, schema, path=''):
             _fail(path, f'فهرست با حداکثر {maximum} مورد وارد کنید.')
         return [_validate(item, schema[0], f'{path}.{index}') for index, item in enumerate(value)]
     kind, maximum = schema
+    if kind == 'colour':
+        return _colour(value, path)
+    if kind == 'choice':
+        if value not in maximum:
+            _fail(path, 'یکی از گزینه‌های فهرست را انتخاب کنید.')
+        return value
+    if kind == 'order':
+        # A section added to the shop later joins the end of an order saved before it existed.
+        if not isinstance(value, list) or len(set(map(str, value))) != len(value) or not set(map(str, value)) <= set(maximum):
+            _fail(path, 'ترتیب بخش‌ها معتبر نیست.')
+        return value + [name for name in maximum if name not in value]
     if kind == 'bool':
         if type(value) is not bool:
             _fail(path, 'مقدار باید فعال یا غیرفعال باشد.')
@@ -172,7 +215,7 @@ def validate_content(payload):
     """Accept partial objects, require complete typed list entries, return full v1 content."""
     if not isinstance(payload, dict):
         _fail('', 'یک شیء معتبر وارد کنید.')
-    return _validate(_merge(DEFAULT_CONTENT, _drop_retired(payload)), SCHEMA)
+    return _check_theme(_validate(_merge(DEFAULT_CONTENT, _drop_retired(payload)), SCHEMA))
 
 
 def published_content():
