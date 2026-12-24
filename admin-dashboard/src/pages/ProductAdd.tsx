@@ -3,8 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowRight,
   Save,
-  Upload,
-  X,
   Plus,
   Minus,
   Tag,
@@ -13,6 +11,7 @@ import {
   DollarSign,
   Image as ImageIcon
 } from 'lucide-react'
+import ProductPhotos, { savePhotos, type Photo } from '../components/ProductPhotos'
 import { apiClient, apiUtils } from '../utils/api'
 
 interface ProductForm {
@@ -31,7 +30,6 @@ interface ProductForm {
   is_active: boolean
   tags: string[]
   variants: ProductVariant[]
-  images: File[]
 }
 
 interface ProductVariant {
@@ -76,8 +74,11 @@ const ProductAdd: React.FC = () => {
   const [runColor, setRunColor] = useState<number | ''>('')
   const [runStock, setRunStock] = useState<number | ''>(1)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [imagePreview, setImagePreview] = useState<string[]>([])  
-  const [existingImages, setExistingImages] = useState<Array<{ id: number; image: string; color: number | null }>>([])
+  const [photos, setPhotos] = useState<Photo[]>([])
+  const [removedPhotos, setRemovedPhotos] = useState<number[]>([])
+  const [progress, setProgress] = useState('')
+  // The product itself is stored and only some photos did not arrive.
+  const [unsentFor, setUnsentFor] = useState<number | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [formData, setFormData] = useState<ProductForm>({
@@ -101,8 +102,7 @@ const ProductAdd: React.FC = () => {
       price: '',
       stock_quantity: '',
       sku: ''
-    }],
-    images: []
+    }]
   })
 
   useEffect(() => {
@@ -144,14 +144,11 @@ const ProductAdd: React.FC = () => {
           price: '',
           stock_quantity: '',
           sku: ''
-        }],
-        images: [] // Will be handled separately for existing images
+        }]
       })
       
       // Handle existing images if any
-      if (product.images && product.images.length > 0) {
-        setExistingImages(product.images)
-      }
+      setPhotos((product.images || []).map((image: any) => ({ key: String(image.id), id: image.id, src: image.image, color: image.color ?? null })))
     } catch (error) {
       console.error('Error fetching product data:', error)
       alert('خطا در بارگذاری اطلاعات محصول')
@@ -224,6 +221,10 @@ const ProductAdd: React.FC = () => {
     }))] }))
   }
 
+  // The product's own colours come first in the list beside each photo.
+  const used = new Set(formData.variants.map(item => item.color))
+  const productColors = [...colors.filter(color => used.has(color.id)), ...colors.filter(color => !used.has(color.id))]
+
   const addVariant = () => {
     setFormData(prev => ({
       ...prev,
@@ -244,30 +245,6 @@ const ProductAdd: React.FC = () => {
         variants: prev.variants.filter((_, i) => i !== index)
       }))
     }
-  }
-
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || [])
-    setFormData(prev => ({ ...prev, images: [...prev.images, ...files] }))
-    
-    // Create previews
-    files.forEach(file => {
-      const reader = new FileReader()
-      reader.onload = (e) => {
-        if (e.target?.result) {
-          setImagePreview(prev => [...prev, e.target!.result as string])
-        }
-      }
-      reader.readAsDataURL(file)
-    })
-  }
-
-  const removeImage = (index: number) => {
-    setFormData(prev => ({
-      ...prev,
-      images: prev.images.filter((_, i) => i !== index)
-    }))
-    setImagePreview(prev => prev.filter((_, i) => i !== index))
   }
 
   const validateForm = (): boolean => {
@@ -329,27 +306,16 @@ const ProductAdd: React.FC = () => {
       }))
       submitData.append('variants', JSON.stringify(variantsData))
       
-      // Add images - send each image with indexed keys for Django
-      if (formData.images.length > 0) {
-        formData.images.forEach((file, index) => {
-          submitData.append(`image_${index}`, file)
-        })
-        // Also send the count so backend knows how many images to expect
-        submitData.append('image_count', formData.images.length.toString())
-      } else {
-        submitData.append('image_count', '0')
-      }
+      submitData.append('image_count', '0') // Photos follow one at a time, so a large one cannot fail the whole form.
 
       let result
       if (isEditMode && id) {
         result = await apiUtils.products.update(parseInt(id), submitData)
-        alert('محصول با موفقیت به‌روزرسانی شد!')
       } else {
         result = await apiUtils.products.create(submitData)
-        alert('محصول با موفقیت اضافه شد!')
       }
       
-      navigate(`/products/${isEditMode ? id : (result as any).id}`)
+      await finishPhotos(isEditMode ? Number(id) : (result as any).id)
     } catch (error: any) {
       console.error('Error saving product:', error)
       // Show specific error message if available
@@ -363,9 +329,24 @@ const ProductAdd: React.FC = () => {
         `خطا در ایجاد محصول: ${errorMessage}`
       )
     } finally {
-      setIsLoading(false)
+      setIsLoading(false); setProgress('')
     }
   }
+
+  const finishPhotos = async (productId: number) => {
+    setIsLoading(true)
+    try {
+      const saved = await savePhotos(productId, photos, removedPhotos, setProgress, setPhotos)
+      if (!saved.some(photo => photo.file)) { navigate(`/products/${productId}`); return }
+      setRemovedPhotos([]); setUnsentFor(productId)
+    } catch { setUnsentFor(productId) } finally { setIsLoading(false); setProgress('') }
+  }
+
+  if (unsentFor) return <div className="p-6"><div className="dashboard-card max-w-xl space-y-4">
+    <h1 className="text-2xl font-bold">محصول ذخیره شد، ولی عکس‌هایش کامل نرفت</h1>
+    <p role="status">{progress || (photos.some(photo => photo.file) ? `${photos.filter(photo => photo.file).length.toLocaleString('fa-IR')} عکس فرستاده نشد. اتصال اینترنت را بررسی کنید و دوباره بزنید.` : 'ترتیب یا رنگ عکس‌ها ذخیره نشد. دوباره بزنید.')}</p>
+    <div className="flex gap-3"><button type="button" disabled={isLoading} onClick={() => void finishPhotos(unsentFor)} className="btn-primary disabled:opacity-50">دوباره فرستادن</button><button type="button" disabled={isLoading} onClick={() => navigate(`/products/${unsentFor}`)} className="btn-secondary">بی‌خیال، محصول را ببینم</button></div>
+  </div></div>
 
   return (
     <div className="p-6">
@@ -538,51 +519,9 @@ const ProductAdd: React.FC = () => {
         <div className="dashboard-card">
           <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
             <ImageIcon className="w-5 h-5" />
-            تصاویر محصول
+            عکس‌های محصول
           </h3>
-          <div className="space-y-4">
-            {/* Upload Button */}
-            <div>
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handleImageUpload}
-                className="hidden"
-                id="image-upload"
-              />
-              <label
-                htmlFor="image-upload"
-                className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg cursor-pointer transition-colors"
-              >
-                <Upload className="w-4 h-4" />
-                انتخاب تصاویر
-              </label>
-            </div>
-
-            {/* Image Previews */}
-            {existingImages.length > 0 && <div className="grid grid-cols-2 gap-4 md:grid-cols-4">{existingImages.map(image => <div key={image.id} className="space-y-2"><img src={image.image} alt="تصویر ذخیره‌شده محصول" className="aspect-square w-full rounded-lg object-cover" /><select aria-label="رنگ این تصویر" value={image.color ?? ''} onChange={async event => { const color = Number(event.target.value) || null; try { await apiUtils.media.setColor(image.id, color); setExistingImages(items => items.map(item => item.id === image.id ? { ...item, color } : item)) } catch { alert('رنگ تصویر ذخیره نشد') } }} className="w-full rounded-lg border p-2 text-sm"><option value="">همهٔ رنگ‌ها</option>{colors.map(color => <option key={color.id} value={color.id}>{color.name}</option>)}</select><button type="button" className="text-sm text-red-600" onClick={async () => { if (!confirm('تصویر ذخیره‌شده حذف شود؟')) return; try { await apiUtils.media.delete(image.id); setExistingImages(items => items.filter(item => item.id !== image.id)) } catch { alert('حذف تصویر انجام نشد') } }}>حذف تصویر ذخیره‌شده</button></div>)}</div>}
-            {imagePreview.length > 0 && (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {imagePreview.map((src, index) => (
-                  <div key={index} className="relative group">
-                    <img
-                      src={src}
-                      alt={`Preview ${index + 1}`}
-                      className="w-full aspect-square object-cover rounded-lg"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeImage(index)}
-                      className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <ProductPhotos photos={photos} onChange={setPhotos} onRemoveSaved={photo => setRemovedPhotos(ids => [...ids, photo])} colors={productColors} />
         </div>
 
         {/* Product Variants */}
@@ -784,7 +723,7 @@ const ProductAdd: React.FC = () => {
             {isLoading ? (
               <>
                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                در حال ذخیره...
+                {progress || 'در حال ذخیره…'}
               </>
             ) : (
               <>

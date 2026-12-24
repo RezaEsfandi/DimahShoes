@@ -335,6 +335,32 @@ class ProductAdminViewSet(ProtectedDeleteMixin, viewsets.ModelViewSet):
         return Response(serializer.data)
     
     @action(detail=True, methods=['post'])
+    def photos(self, request, pk=None):
+        """Store the gallery as the panel shows it: the first photo is the main one, the rest follow in order."""
+        entries, removed = request.data.get('photos'), request.data.get('removed', [])
+        whole = lambda value: type(value) is int
+        if (not isinstance(entries, list) or not isinstance(removed, list) or not all(map(whole, removed))
+                or not all(isinstance(item, dict) and whole(item.get('id')) and (item.get('color') is None or whole(item['color'])) for item in entries)):
+            return Response({'photos': ['Send photo ids with an optional colour.']}, status=400)
+        ids = [item['id'] for item in entries]
+        with transaction.atomic():
+            product = Product.objects.select_for_update().get(pk=self.get_object().pk)
+            own = {image.pk: image for image in product.images.all()}
+            colors = {item.get('color') for item in entries} - {None}
+            if len(set(ids)) != len(ids) or not set(ids) <= set(own) or set(ids) & set(removed) \
+                    or Color.objects.filter(pk__in=colors).count() != len(colors):
+                return Response({'photos': ['Every photo must belong to this product and every colour must exist.']}, status=400)
+            product.images.filter(pk__in=removed).delete()
+            # Photos added elsewhere in the meantime are kept, after the ones listed here.
+            order = ids + [pk for pk in own if pk not in ids and pk not in removed]
+            chosen = {item['id']: item['color'] for item in entries if 'color' in item}
+            for position, pk in enumerate(order):
+                own[pk].order, own[pk].is_primary = position, position == 0
+                own[pk].color_id = chosen.get(pk, own[pk].color_id)
+            ProductImage.objects.bulk_update([own[pk] for pk in order], ['order', 'is_primary', 'color'])
+        return Response(ProductImageSerializer(product.images.all(), many=True, context={'request': request}).data)
+
+    @action(detail=True, methods=['post'])
     def toggle_active(self, request, pk=None):
         """Toggle product active status"""
         product = self.get_object()

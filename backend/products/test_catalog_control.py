@@ -83,6 +83,26 @@ class CatalogControlTests(TestCase):
         self.assertEqual(self.client.get('/api/v1/products/dena/').status_code, 404)
         self.assertFalse(ProductVariant.objects.get(pk=variant.pk).is_purchasable)
 
+    def test_gallery_is_stored_exactly_as_arranged(self):
+        red = Color.objects.create(name='Red', hex_code='#ff0000')
+        one, two, three, late = (ProductImage.objects.create(product=self.product, image=f'products/{n}.webp', order=0, is_primary=n == 1) for n in range(1, 5))
+        other = ProductImage.objects.create(product=Product.objects.create(name='o', slug='o', category=self.category, base_price=1), image='products/o.webp')
+        url = f'/api/v1/admin/products/{self.product.pk}/photos/'
+        saved = self.client.post(url, {'photos': [{'id': three.pk, 'color': red.pk}, {'id': one.pk, 'color': None}], 'removed': [two.pk]}, format='json')
+        self.assertEqual(saved.status_code, 200, saved.data)
+        self.assertEqual([(row['id'], row['color'], row['is_primary']) for row in saved.data],
+                         [(three.pk, red.pk, True), (one.pk, None, False), (late.pk, None, False)])
+        shop = self.client.get('/api/v1/products/shoe/').data['images']
+        self.assertEqual([row['id'] for row in shop], [three.pk, one.pk, late.pk])
+        for bad in ({'photos': [{'id': other.pk}]}, {'photos': [{'id': one.pk}, {'id': one.pk}]}, {'photos': [{'id': one.pk, 'color': 9999}]},
+                    {'photos': [{'id': one.pk}], 'removed': [one.pk]}, {'photos': 'x'}, {'photos': [], 'removed': ['1']}, {}):
+            self.assertEqual(self.client.post(url, bad, format='json').status_code, 400, bad)
+        # Asking to remove another product's photo changes nothing.
+        self.client.post(url, {'photos': [{'id': one.pk}], 'removed': [other.pk]}, format='json')
+        self.assertTrue(ProductImage.objects.filter(pk=other.pk).exists())
+        self.client.force_authenticate(None)
+        self.assertIn(self.client.post(url, {'photos': []}, format='json').status_code, (401, 403))
+
     def test_products_can_move_out_of_a_removed_category(self):
         old = Category.objects.create(name='Old', slug='old')
         shoe = Product.objects.create(name='s', slug='s', category=old, base_price=1)

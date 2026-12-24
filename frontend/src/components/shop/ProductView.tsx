@@ -28,6 +28,7 @@ export default function ProductView({ product, rating }: { product: ProductDetai
   const [busy, setBusy] = useState(false)
   const [added, setAdded] = useState(false)
   const run = useRef<HTMLFieldSetElement>(null)
+  const swipe = useRef<number | null>(null)
 
   const find = (size: string | null, color: number | null) => variants.find((v) => (v.size?.name ?? null) === size && (v.color?.id ?? null) === color)
   // Until the shopper picks, their remembered size is picked for them, if it is in the box.
@@ -68,7 +69,11 @@ export default function ProductView({ product, rating }: { product: ProductDetai
     <div className="mt-5 grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
       <div className="lg:sticky lg:top-24 lg:self-start">
         <div className={`relative overflow-hidden rounded-box bg-well`}>
-          <div className="zoom relative mx-auto aspect-square max-h-[620px] max-w-[620px]" onPointerMove={(event) => {
+          <div className="zoom relative mx-auto aspect-square max-h-[620px] max-w-[620px] touch-pan-y" onPointerDown={(event) => { swipe.current = event.pointerType === 'mouse' ? null : event.clientX }} onPointerUp={(event) => {
+            const moved = swipe.current === null ? 0 : event.clientX - swipe.current
+            swipe.current = null
+            if (Math.abs(moved) > 40 && pictures.length > 1) setShot((Math.min(shot, pictures.length - 1) + (moved < 0 ? 1 : -1) + pictures.length) % pictures.length)
+          }} onPointerMove={(event) => {
             const box = event.currentTarget.getBoundingClientRect()
             event.currentTarget.style.setProperty('--x', `${((event.clientX - box.left) / box.width) * 100}%`)
             event.currentTarget.style.setProperty('--y', `${((event.clientY - box.top) / box.height) * 100}%`)
@@ -76,10 +81,11 @@ export default function ProductView({ product, rating }: { product: ProductDetai
             {current && <Image key={current.id} src={mediaUrl(current.image)} alt={current.alt_text || product.name} fill priority sizes="(min-width: 1024px) 620px, 100vw" className="fade-on object-contain mix-blend-multiply" />}
           </div>
           <WishButton productId={product.id} name={product.name} className="absolute end-3 top-3" />
+          {pictures.length > 1 && <span aria-hidden="true" className="absolute bottom-3 start-3 rounded bg-white/85 px-2 text-sm tabular-nums">{fa(Math.min(shot, pictures.length - 1) + 1)} از {fa(pictures.length)}</span>}
         </div>
         {pictures.length > 1 && (
-          <ul className="mt-3 flex gap-2.5">
-            {pictures.map((picture, index) => <li key={picture.id}><button type="button" onClick={() => setShot(index)} aria-label={picture.alt_text || `تصویر ${fa(index + 1)}`} aria-pressed={index === shot} className={`relative block h-[74px] w-[74px] overflow-hidden rounded bg-well ${index === shot ? 'ring-2 ring-ink ring-offset-2 ring-offset-page' : 'opacity-80 hover:opacity-100'}`}><Image src={mediaUrl(picture.image)} alt="" fill sizes="74px" className="object-contain mix-blend-multiply" /></button></li>)}
+          <ul className="no-bar -mx-1 mt-2 flex gap-2.5 overflow-x-auto p-1">
+            {pictures.map((picture, index) => <li key={picture.id} className="shrink-0"><button type="button" onClick={() => setShot(index)} aria-label={picture.alt_text || `تصویر ${fa(index + 1)}`} aria-pressed={index === shot} className={`relative block h-[74px] w-[74px] overflow-hidden rounded bg-well ${index === shot ? 'ring-2 ring-ink ring-offset-2 ring-offset-page' : 'opacity-80 hover:opacity-100'}`}><Image src={mediaUrl(picture.image)} alt="" fill sizes="74px" className="object-contain mix-blend-multiply" /></button></li>)}
           </ul>
         )}
       </div>

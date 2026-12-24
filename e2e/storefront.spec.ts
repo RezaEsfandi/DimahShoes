@@ -272,3 +272,46 @@ test('the trust seal pasted in the panel shows in the footer and tells eNAMAD ou
     await shop.close()
   }
 })
+
+test('several photos are added, arranged and coloured in the panel, and a dropped upload can be sent again', async ({ page, request }) => {
+  test.setTimeout(90_000)
+  type Picture = { id: number; color: number | null; is_primary: boolean }
+  const read = async () => (await (await request.get(`${api}/products/rey/`)).json()) as { id: number; images: Picture[] }
+  const before = await read()
+  const files = ['side', 'pair', 'detail'].map((view) => `backend/products/demo_images/kaveh-1-${view}.webp`)
+  await signInRealStaff(page)
+  const edit = async () => {
+    await page.goto(`${admin}/products/edit/${before.id}`)
+    await expect(page.getByRole('list', { name: 'عکس‌های محصول' }).getByRole('listitem').first()).toBeVisible()
+  }
+  await edit()
+  const photos = page.getByRole('list', { name: 'عکس‌های محصول' }).getByRole('listitem')
+  const count = before.images.length
+  await expect(photos).toHaveCount(count)
+  await page.getByLabel('انتخاب عکس‌های محصول').setInputFiles([...files, 'package.json'])
+  await expect(page.getByText('بعضی فایل‌ها عکس')).toBeVisible()
+  await expect(photos).toHaveCount(count + 3)
+  await photos.nth(count + 1).getByRole('button', { name: 'عکس اصلی شود' }).click()
+  await photos.nth(1).getByRole('combobox').selectOption({ label: 'مشکی' })
+  await photos.nth(0).getByRole('button', { name: /^عقب‌تر/ }).click()
+  await photos.nth(1).getByRole('button', { name: /^جلوتر/ }).click()
+
+  let dropped = false
+  await page.route('**/api/v1/admin/media/', (route) => { if (dropped) return route.fallback(); dropped = true; return route.abort() })
+  await page.getByRole('button', { name: 'به‌روزرسانی محصول' }).click()
+  await expect(page.getByText('۱ عکس فرستاده نشد', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'دوباره فرستادن' }).click()
+  await expect(page).toHaveURL(`${admin}/products/${before.id}`)
+  const after = await read()
+  expect(after.images).toHaveLength(count + 3)
+  const old = new Set(before.images.map((image) => image.id))
+  expect(old.has(after.images[0].id)).toBe(false)
+  expect(after.images.map((image) => image.is_primary)).toEqual([true, ...Array(count + 2).fill(false)])
+  expect(after.images[1].color).not.toBeNull()
+
+  await edit()
+  for (let index = count + 2; index >= 0; index -= 1) if (!old.has(after.images[index].id)) await photos.nth(index).getByRole('button', { name: /^حذف عکس/ }).click()
+  await page.getByRole('button', { name: 'به‌روزرسانی محصول' }).click()
+  await expect(page).toHaveURL(`${admin}/products/${before.id}`)
+  expect((await read()).images.map((image) => image.id)).toEqual(before.images.map((image) => image.id))
+})
