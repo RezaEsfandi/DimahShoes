@@ -63,6 +63,9 @@ export const faDate = (value: string) => new Date(value).toLocaleDateString('fa-
 /** Paris points: two thirds of a centimetre, measured on a last 1.5cm longer than the foot. */
 export const sizeForFoot = (centimetres: number) => Math.round((centimetres + 1.5) * 1.5)
 
+/** A JPEG has no transparency, so it is a scene that fills its frame. PNG and WebP cut-outs stand on the wall instead. */
+export const isPhoto = (value?: string | null) => /\.jpe?g($|\?)/i.test(value ?? '')
+
 export function mediaUrl(value?: string | null): string {
   if (!value) return '/placeholder-product.svg'
   if (value.startsWith('/media/')) return `${new URL(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8300/api/v1').origin}${value}`

@@ -7,7 +7,7 @@ import ProductCard from '@/components/shop/ProductCard'
 import Showcase, { type ShowcaseShoe } from '@/components/shop/Showcase'
 import SizeRuler from '@/components/shop/SizeRuler'
 import { Stars } from '@/components/ui/bits'
-import { liveHref, mediaUrl, sizesOf, type ProductCardData } from '@/lib/catalog'
+import { isPhoto, liveHref, mediaUrl, sizesOf, type ProductCardData } from '@/lib/catalog'
 import { getPublishedStorefront } from '@/lib/published-storefront'
 import { getApprovedReviews, getCategories, getFeatured, getProducts } from '@/lib/server-catalog'
 
@@ -50,7 +50,9 @@ export default async function HomePage() {
     <>
       {home.hero.enabled && (shoes.length ? <Showcase title={home.hero.title} description={home.hero.description} shoes={shoes} departments={departments} sizes={sizes} /> : (
         <section className="bg-well">
-          <div className="shop grid lg:grid-cols-[1fr_1.35fr] lg:items-end">
+          <div className={`relative ${isPhoto(home.hero.image) ? 'lg:min-h-[560px]' : ''}`}>
+          {isPhoto(home.hero.image) && <Image src={mediaUrl(home.hero.image)} alt="" width={2000} height={1000} priority sizes="(min-width: 1024px) 60vw, 100vw" className="h-[46vw] w-full object-cover lg:absolute lg:inset-y-0 lg:end-0 lg:h-full lg:w-[58%]" />}
+          <div className="shop relative grid lg:grid-cols-[1fr_1.35fr] lg:items-end">
             <div className="pb-6 pt-14 lg:pb-20 lg:pt-24">
               <h1 className="sign text-[52px] leading-none sm:text-7xl xl:text-[92px]">{home.hero.title}</h1>
               <p className="mt-5 max-w-md text-[17px] leading-8">{home.hero.description}</p>
@@ -59,7 +61,8 @@ export default async function HomePage() {
                 {home.hero.secondary_label && secondary && <Link href={secondary} className="link">{home.hero.secondary_label}</Link>}
               </p>
             </div>
-            {home.hero.image && <Image src={mediaUrl(home.hero.image)} alt="" width={1800} height={760} priority sizes="(min-width: 1024px) 60vw, 100vw" className="w-full object-contain object-bottom" />}
+            {home.hero.image && !isPhoto(home.hero.image) && <Image src={mediaUrl(home.hero.image)} alt="" width={1800} height={760} priority sizes="(min-width: 1024px) 60vw, 100vw" className="w-full object-contain object-bottom" />}
+          </div>
           </div>
           <div className="border-t border-ink bg-white"><div className="shop"><SizeRuler /></div></div>
         </section>
@@ -92,7 +95,7 @@ export default async function HomePage() {
               <p className="mt-4 max-w-md leading-8 text-white/90">{home.seasonal.description}</p>
               {home.seasonal.cta_label && <Link href={seasonal} className="btn mt-7 bg-brass text-ink hover:bg-white">{home.seasonal.cta_label}</Link>}
             </div>
-            {home.seasonal.image && <Image src={mediaUrl(home.seasonal.image)} alt="" width={1600} height={900} sizes="(min-width: 1024px) 60vw, 100vw" className="-mb-2 -mt-16 w-full sm:-mt-24 lg:mt-0" />}
+            {home.seasonal.image && <Image src={mediaUrl(home.seasonal.image)} alt="" width={1600} height={900} sizes="(min-width: 1024px) 60vw, 100vw" className={isPhoto(home.seasonal.image) ? 'my-10 aspect-[16/10] w-full object-cover lg:my-0' : 'mx-auto -mb-[12%] -mt-[16%] w-full max-w-[760px] object-contain lg:-mt-[10%]'} />}
           </div>
         </section>
       )}

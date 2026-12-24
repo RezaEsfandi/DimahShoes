@@ -147,7 +147,7 @@ export default function Categories() {
       <label className="block">یک خط توضیح<textarea rows={2} className="mt-1 block w-full rounded-lg border p-2" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /><span className="text-sm text-gray-500">در صفحهٔ اول، زیر نام دسته می‌آید.</span></label>
       <div className="flex items-end gap-4">
         {editing?.icon && !removeArtwork && !artwork && <img src={editing.icon} alt="" className="h-20 w-28 rounded bg-gray-100 object-contain p-1" />}
-        <label className="block">تصویر دسته<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { setArtwork(e.target.files?.[0] || null); setRemoveArtwork(false) }} className="mt-1 block text-sm" /><span className="text-sm text-gray-500">اگر نگذارید، عکس یکی از کفش‌های همین دسته می‌آید.</span></label>
+        <label className="block">تصویر دسته<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { setArtwork(e.target.files?.[0] || null); setRemoveArtwork(false) }} className="mt-1 block text-sm" /><span className="text-sm text-gray-500">عکس JPG تمام کادر را پر می‌کند؛ PNG یا WebP بی‌زمینه روی رنگ می‌ایستد. اگر نگذارید، عکس یکی از کفش‌های همین دسته می‌آید.</span></label>
       </div>
       {editing?.icon && <label className="flex gap-2"><input type="checkbox" checked={removeArtwork} onChange={e => { setRemoveArtwork(e.target.checked); setArtwork(null) }} />تصویر فعلی را بردار</label>}
       <label className="flex gap-2"><input type="checkbox" checked={form.is_active} onChange={e => setForm({ ...form, is_active: e.target.checked })} />در فروشگاه دیده شود</label>

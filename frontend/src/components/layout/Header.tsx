@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useContent } from '@/app/providers'
-import { fa, liveHref, mediaUrl, type Category } from '@/lib/catalog'
+import { fa, isPhoto, liveHref, mediaUrl, type Category } from '@/lib/catalog'
 import { useSession } from '@/lib/session'
 import { cartCount, useCart } from '@/lib/shopper'
 import { isPublishedStorefrontLink } from '@/lib/storefront-content'
@@ -96,8 +96,8 @@ export default function Header({ categories }: { categories: Category[] }) {
                 <Link href={href(active.slug)} onClick={() => setOpen(null)} className="link">همهٔ کفش‌های {active.name}</Link>
               </div>
               <Link href={href(shown.slug)} onClick={() => setOpen(null)} tabIndex={-1} aria-hidden="true" className="relative block min-h-[340px] overflow-hidden bg-well">
-                {shown.image && <Image key={shown.id} src={mediaUrl(shown.image)} alt="" fill sizes="600px" className="walk-on object-contain p-10 pb-16 mix-blend-multiply" style={{ '--from': 0.5 } as React.CSSProperties} />}
-                {shown.description && <span className="absolute inset-x-5 bottom-4">{shown.description}</span>}
+                {shown.image && <Image key={shown.id} src={mediaUrl(shown.image)} alt="" fill sizes="600px" className={isPhoto(shown.image) ? 'fade-on object-cover' : 'walk-on object-contain p-10 pb-16 mix-blend-multiply'} style={{ '--from': 0.5 } as React.CSSProperties} />}
+                {shown.description && <span className={`absolute inset-x-0 bottom-0 px-5 pb-4 ${isPhoto(shown.image) ? 'bg-gradient-to-t from-ink/80 to-transparent pt-14 text-white' : ''}`}>{shown.description}</span>}
               </Link>
             </div>
           </div>

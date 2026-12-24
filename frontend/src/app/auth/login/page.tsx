@@ -1,9 +1,9 @@
 'use client'
 
-import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import ShopPicture from '@/components/shop/ShopPicture'
 import { Field, Loading } from '@/components/ui/bits'
 import { authAPI, errorText } from '@/lib/api'
 import { ascii, fa } from '@/lib/catalog'
@@ -73,7 +73,7 @@ function Login() {
           </form>
         )}
       </div>
-      <div className="hidden items-end rounded-box bg-well lg:flex"><Image src="/images/storefront/boxes.webp" alt="" width={1400} height={1000} className="w-full" /></div>
+      <div className="hidden items-end overflow-hidden rounded-box bg-well lg:flex"><ShopPicture /></div>
     </div>
   )
 }

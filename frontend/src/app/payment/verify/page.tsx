@@ -1,11 +1,11 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import Image from 'next/image'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
 import RequireMember from '@/components/account/RequireMember'
+import ShopPicture from '@/components/shop/ShopPicture'
 import { EmptyBox, Loading } from '@/components/ui/bits'
 import { errorText, paymentAPI } from '@/lib/api'
 import { fa, toman } from '@/lib/catalog'
@@ -30,7 +30,7 @@ function Verify() {
         <dl className="mt-6 max-w-sm divide-y divide-line border-y border-line"><div className="flex justify-between py-3"><dt>مبلغ</dt><dd className="font-bold">{toman(data.amount)} تومان</dd></div><div className="flex justify-between py-3"><dt>کد پیگیری بانک</dt><dd className="font-bold" dir="ltr">{fa(data.ref_id)}</dd></div></dl>
         <p className="mt-7 flex flex-wrap gap-3"><Link href={`/orders/${data.order_id}`} className="btn-main">دیدن سفارش</Link><Link href="/products" className="btn-line">برگشت به قفسه‌ها</Link></p>
       </div>
-      <Image src="/images/storefront/boxes.webp" alt="" width={1400} height={1000} className="w-full" />
+      <ShopPicture />
     </div>
   )
 }
