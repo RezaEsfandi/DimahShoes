@@ -20,7 +20,6 @@ interface ProductForm {
   description: string
   short_description: string
   slug: string
-  gender: string
   meta_title: string
   meta_description: string
   specifications: Array<{ name: string; value: string }>
@@ -49,6 +48,8 @@ interface ProductVariant {
 interface Category {
   id: number
   name: string
+  parent?: { id: number } | null
+  sizes?: number[]
 }
 
 interface Color {
@@ -72,6 +73,8 @@ const ProductAdd: React.FC = () => {
   const [brands, setBrands] = useState<Category[]>([])
   const [colors, setColors] = useState<Color[]>([])
   const [sizes, setSizes] = useState<Size[]>([])
+  const [runColor, setRunColor] = useState<number | ''>('')
+  const [runStock, setRunStock] = useState<number | ''>(1)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [imagePreview, setImagePreview] = useState<string[]>([])  
   const [existingImages, setExistingImages] = useState<Array<{ id: number; image: string; color: number | null }>>([])
@@ -82,7 +85,6 @@ const ProductAdd: React.FC = () => {
     description: '',
     short_description: '',
     slug: '',
-    gender: '',
     specifications: [],
     meta_title: '',
     meta_description: '',
@@ -91,7 +93,7 @@ const ProductAdd: React.FC = () => {
     base_price: '',
     discount: 0,
     is_featured: false,
-    is_active: false,
+    is_active: true,
     tags: [],
     variants: [{
       color: '',
@@ -117,7 +119,6 @@ const ProductAdd: React.FC = () => {
         description: product.description || '',
         short_description: product.short_description || '',
         slug: product.slug || '',
-        gender: product.gender || '',
         specifications: Object.entries(product.specifications || {}).map(([name, value]) => ({ name, value: String(value) })),
         meta_title: product.meta_title || '',
         meta_description: product.meta_description || '',
@@ -205,6 +206,24 @@ const ProductAdd: React.FC = () => {
     setFormData(prev => ({ ...prev, variants: newVariants }))
   }
 
+  const chosenCategory = categories.find(item => item.id === formData.category)
+  const department = categories.find(item => item.id === (chosenCategory?.parent?.id ?? chosenCategory?.id))
+  // Until a category is chosen, or when its department lists no sizes, every size is on offer.
+  const departmentSizes = department?.sizes?.length ? sizes.filter(size => department.sizes!.includes(size.id)) : sizes
+
+  /** One pair of every size of the department in the chosen colour; sizes already listed are left alone. */
+  const addWholeRun = () => {
+    const color = runColor
+    const kept = formData.variants.filter(item => item.id || item.size || item.sku || item.price)
+    const missing = departmentSizes.filter(size => !kept.some(item => item.size === size.id && item.color === color))
+    const colorName = colors.find(item => item.id === color)?.name || ''
+    const batch = Math.random().toString(36).slice(2, 6)
+    setFormData(prev => ({ ...prev, variants: [...kept, ...missing.map(size => ({
+      color, size: size.id, price: formData.base_price, stock_quantity: runStock,
+      sku: [formData.name.slice(0, 20), colorName, size.name, batch].filter(Boolean).join('-').replace(/\s+/g, '-'),
+    }))] }))
+  }
+
   const addVariant = () => {
     setFormData(prev => ({
       ...prev,
@@ -288,7 +307,7 @@ const ProductAdd: React.FC = () => {
       // Add basic product data
       submitData.append('name', formData.name)
       submitData.append('description', formData.description)
-      for (const field of ['short_description', 'gender', 'meta_title', 'meta_description'] as const) submitData.append(field, formData[field])
+      for (const field of ['short_description', 'meta_title', 'meta_description'] as const) submitData.append(field, formData[field])
       if (formData.slug) submitData.append('slug', formData.slug)
       submitData.append('category', formData.category.toString())
       submitData.append('brand', formData.brand ? formData.brand.toString() : '')
@@ -434,10 +453,11 @@ const ProductAdd: React.FC = () => {
                 }`}
               >
                 <option value="">انتخاب دسته‌بندی</option>
-                {categories.map(category => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
+                {categories.filter(item => !item.parent).map(department => (
+                  <optgroup key={department.id} label={department.name}>
+                    {categories.filter(item => item.parent?.id === department.id).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    <option value={department.id}>خود «{department.name}»، بدون زیردسته</option>
+                  </optgroup>
                 ))}
               </select>
               {errors.category && <p className="text-red-600 text-sm mt-1">{errors.category}</p>}
@@ -468,7 +488,6 @@ const ProductAdd: React.FC = () => {
 
         <div className="dashboard-card grid gap-4 md:grid-cols-2">
           <label className="md:col-span-2">توضیح کوتاه<textarea aria-label="توضیح کوتاه" maxLength={500} value={formData.short_description} onChange={e => handleInputChange('short_description', e.target.value)} className="block w-full rounded-lg border p-3" /></label>
-          <label>برای چه کسی<select aria-label="برای چه کسی" value={formData.gender} onChange={e => handleInputChange('gender', e.target.value)} className="block w-full rounded-lg border p-3"><option value="">مشخص نشده</option><option value="women">زنانه</option><option value="men">مردانه</option><option value="unisex">زنانه و مردانه</option></select></label>
           <label>نشانی محصول<input aria-label="نشانی محصول" maxLength={50} value={formData.slug} onChange={e => handleInputChange('slug', e.target.value)} className="block w-full rounded-lg border p-3" placeholder="از نام محصول ساخته می‌شود" /></label>
           <label>عنوان سئو<input aria-label="عنوان سئو" maxLength={255} value={formData.meta_title} onChange={e => handleInputChange('meta_title', e.target.value)} className="block w-full rounded-lg border p-3" /></label>
           <label className="md:col-span-2">توضیحات سئو<textarea aria-label="توضیحات سئو" value={formData.meta_description} onChange={e => handleInputChange('meta_description', e.target.value)} className="block w-full rounded-lg border p-3" /></label>
@@ -583,6 +602,13 @@ const ProductAdd: React.FC = () => {
             </button>
           </div>
 
+          <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg bg-gray-50 p-3 text-sm">
+            <label>رنگ<select aria-label="رنگ همهٔ شماره‌ها" value={runColor} onChange={e => setRunColor(Number(e.target.value) || '')} className="mt-1 block rounded-lg border p-2"><option value="">بدون رنگ</option>{colors.map(color => <option key={color.id} value={color.id}>{color.name}</option>)}</select></label>
+            <label>موجودی هر شماره<input type="number" min={0} value={runStock} onChange={e => setRunStock(e.target.value === '' ? '' : Number(e.target.value))} className="mt-1 block w-28 rounded-lg border p-2" /></label>
+            <button type="button" onClick={addWholeRun} disabled={!formData.category || !formData.base_price || !formData.name.trim() || runStock === ''} className="btn-secondary disabled:opacity-40">افزودن همهٔ شماره‌های {department?.name || 'دسته'}</button>
+            <span className="text-gray-500">اول نام، دسته و قیمت پایه را پر کنید.</span>
+          </div>
+
           <div className="space-y-4">
             {formData.variants.map((variant, index) => (
               <div key={index} className="p-4 border border-gray-200 rounded-lg">
@@ -639,7 +665,7 @@ const ProductAdd: React.FC = () => {
                       }`}
                     >
                       <option value="">بدون سایز</option>
-                      {sizes.map(size => (
+                      {sizes.filter(size => departmentSizes.some(item => item.id === size.id) || size.id === variant.size).map(size => (
                         <option key={size.id} value={size.id}>
                           {size.name}
                         </option>

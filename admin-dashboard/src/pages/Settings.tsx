@@ -3,9 +3,7 @@ import { apiUtils } from '../utils/api'
 
 const Settings: React.FC = () => {
   const [shipping, setShipping] = useState<any[]>([])
-  const [settings, setSettings] = useState<any[]>([])
   const [editingShipping, setEditingShipping] = useState<number | null>(null)
-  const [editingSetting, setEditingSetting] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [shippingForm, setShippingForm] = useState<any>({
     name: '',
@@ -17,18 +15,12 @@ const Settings: React.FC = () => {
     is_active: true,
     display_order: 0,
   })
-  const [settingForm, setSettingForm] = useState({ key: '', value: '' })
 
   const load = async () => {
-    const [shippingResult, settingResult] = await Promise.all([
-      apiUtils.getAll('admin/shipping-methods'),
-      apiUtils.getAll('auth/admin/settings'),
-    ])
-    setShipping(shippingResult)
-    setSettings(settingResult)
+    setShipping(await apiUtils.getAll('admin/shipping-methods'))
   }
 
-  useEffect(() => { load().catch(() => setError('دریافت تنظیمات انجام نشد.')) }, [])
+  useEffect(() => { load().catch(() => setError('روش‌های ارسال بارگذاری نشد. صفحه را تازه کنید.')) }, [])
 
   const addShipping = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -58,33 +50,15 @@ const Settings: React.FC = () => {
     } catch { setError('ذخیره روش ارسال انجام نشد؛ هزینه و بازه روزها را بررسی کنید.') }
   }
 
-  const addSetting = async (e: React.FormEvent) => {
-    e.preventDefault()
-    let value: any = settingForm.value
-    try {
-      value = JSON.parse(settingForm.value)
-    } catch {
-      value = settingForm.value
-    }
-    try {
-    if (editingSetting) await apiUtils.settings.update(editingSetting, { key: settingForm.key, value })
-    else await apiUtils.settings.create({ key: settingForm.key, value })
-    setEditingSetting(null)
-    setSettingForm({ key: '', value: '' })
-    await load()
-    } catch { setError('ذخیره تنظیم انجام نشد؛ کلید تکراری یا مقدار نامعتبر را بررسی کنید.') }
-  }
-
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">تنظیمات</h1>
-        <p className="text-gray-600 mt-1">روش‌های ارسال و تنظیمات عمومی سایت</p>
+        <h1 className="text-3xl font-bold">روش‌های ارسال</h1>
+        <p className="text-gray-600 mt-1">مشتری هنگام ثبت سفارش یکی از این‌ها را انتخاب می‌کند.</p>
       </div>
 
       <div className="dashboard-card">
         {error && <p role="alert" className="mb-4 text-red-700">{error}</p>}
-        <h2 className="text-xl font-bold mb-4">روش‌های ارسال</h2>
         <form onSubmit={addShipping} className="grid md:grid-cols-4 gap-3 mb-6">
           <input required className="border rounded-lg px-3 py-2" placeholder="نام روش"
             value={shippingForm.name}
@@ -125,31 +99,6 @@ const Settings: React.FC = () => {
         </div>
       </div>
 
-      <div className="dashboard-card">
-        <h2 className="text-xl font-bold mb-4">تنظیمات عمومی</h2>
-        <form onSubmit={addSetting} className="grid md:grid-cols-3 gap-3 mb-6">
-          <input required className="border rounded-lg px-3 py-2" placeholder="کلید تنظیم"
-            value={settingForm.key}
-            onChange={(e) => setSettingForm({ ...settingForm, key: e.target.value })} />
-          <input required className="border rounded-lg px-3 py-2" placeholder="مقدار یا JSON"
-            value={settingForm.value}
-            onChange={(e) => setSettingForm({ ...settingForm, value: e.target.value })} />
-          <button className="btn-primary">{editingSetting ? 'ذخیره تنظیم' : 'افزودن تنظیم'}</button>
-          {editingSetting && <button type="button" onClick={() => { setEditingSetting(null); setSettingForm({ key: '', value: '' }) }}>انصراف</button>}
-        </form>
-
-        <div className="space-y-2">
-          {settings.map((setting) => (
-            <div key={setting.id} className="border rounded-lg p-3 flex justify-between gap-4">
-              <div>
-                <div className="font-semibold">{setting.key}</div>
-                <div className="text-sm text-gray-600 break-all">{JSON.stringify(setting.value)}</div>
-              </div>
-              <div className="flex gap-3"><button className="text-blue-700" onClick={() => { setEditingSetting(setting.id); setSettingForm({ key: setting.key, value: JSON.stringify(setting.value) }) }}>ویرایش</button><button className="text-red-600" onClick={async () => { if (!confirm('تنظیم حذف شود؟')) return; try { await apiUtils.settings.delete(setting.id); await load() } catch { setError('حذف تنظیم انجام نشد.') } }}>حذف</button></div>
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   )
 }

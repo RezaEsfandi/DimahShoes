@@ -245,7 +245,7 @@ const ProductDetail: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-sm text-gray-500 mb-1">دسته‌بندی</label>
-                  <p className="font-medium">{product.category.name}</p>
+                  <p className="font-medium">{product.category?.name ?? 'بایگانی‌شده؛ دسته‌اش حذف شده است'}</p>
                 </div>
                 {product.brand && (
                   <div>

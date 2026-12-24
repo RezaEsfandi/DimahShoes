@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { apiClient } from '../utils/api'
 
 type Option = { id: number; name: string; order: number; is_active: boolean; hex_code?: string }
-const blank = { name: '', order: 0, is_active: true, hex_code: '#d4b69c' }
+const blank = { name: '', order: '' as number | '', is_active: true, hex_code: '#d4b69c' }
 
 function OptionsEditor({ resource, label }: { resource: 'sizes' | 'colors'; label: string }) {
   const [items, setItems] = useState<Option[]>([])
@@ -25,7 +26,8 @@ function OptionsEditor({ resource, label }: { resource: 'sizes' | 'colors'; labe
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setError('')
     try {
-      const payload = resource === 'colors' ? form : { name: form.name, order: form.order, is_active: form.is_active }
+      const { order, ...rest } = resource === 'colors' ? form : { name: form.name, order: form.order, is_active: form.is_active }
+      const payload = { ...rest, ...(order === '' ? (resource === 'colors' ? { order: items.length } : {}) : { order }) }
       if (editing) await apiClient.patch(`/${resource}/${editing}/`, payload)
       else await apiClient.post(`/${resource}/`, payload)
       reset(); await load()
@@ -44,7 +46,7 @@ function OptionsEditor({ resource, label }: { resource: 'sizes' | 'colors'; labe
     <form className="flex flex-wrap items-end gap-3" onSubmit={save}>
       <label>نام {label}<input required maxLength={50} aria-label={`نام ${label}`} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} className="block rounded-lg border p-2" /></label>
       {resource === 'colors' && <label>کد رنگ<input aria-label="کد رنگ" type="color" value={form.hex_code} onChange={e => setForm({ ...form, hex_code: e.target.value })} className="block" /></label>}
-      <label>ترتیب {label}<input type="number" required aria-label={`ترتیب ${label}`} value={form.order} onChange={e => setForm({ ...form, order: Number(e.target.value) })} className="block w-24 rounded-lg border p-2" /></label>
+      <label>ترتیب {label}<input type="number" placeholder="خودکار" aria-label={`ترتیب ${label}`} value={form.order} onChange={e => setForm({ ...form, order: e.target.value === '' ? '' : Number(e.target.value) })} className="block w-24 rounded-lg border p-2" /></label>
       <label className="flex gap-2"><input type="checkbox" aria-label={`${label} فعال`} checked={form.is_active} onChange={e => setForm({ ...form, is_active: e.target.checked })} />فعال</label>
       <button disabled={busy} className="btn-primary">{editing ? `ذخیره ${label}` : `افزودن ${label}`}</button>
       {editing && <button type="button" onClick={reset} className="btn-secondary">انصراف</button>}
@@ -59,5 +61,5 @@ function OptionsEditor({ resource, label }: { resource: 'sizes' | 'colors'; labe
 }
 
 export default function CatalogOptions() {
-  return <div className="space-y-6 p-6"><h1 className="text-3xl font-bold">رنگ‌ها و سایزها</h1><OptionsEditor resource="sizes" label="سایز" /><OptionsEditor resource="colors" label="رنگ" /></div>
+  return <div className="space-y-6 p-6"><div><h1 className="text-3xl font-bold">رنگ‌ها و سایزها</h1><p className="mt-1 text-gray-600">این‌که هر دسته چه شماره‌هایی دارد، در <Link to="/categories" className="text-primary-700 underline">صفحهٔ دسته‌ها</Link> تعیین می‌شود. سایز غیرفعال همه جای فروشگاه پنهان است.</p></div><OptionsEditor resource="sizes" label="سایز" /><OptionsEditor resource="colors" label="رنگ" /></div>
 }

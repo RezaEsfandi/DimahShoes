@@ -16,7 +16,9 @@ import {
   Image as ImageIcon,
   FileText,
   BarChart3,
-  Gift
+  Gift,
+  PlugZap,
+  Truck
 } from 'lucide-react'
 import { authUtils, AuthUser } from '../utils/auth'
 
@@ -79,11 +81,8 @@ const menuItems = [
     icon: FileText,
     path: '/logs',
   },
-  {
-    label: 'تنظیمات',
-    icon: Settings,
-    path: '/settings',
-  },
+  { label: 'روش‌های ارسال', icon: Truck, path: '/settings' },
+  { label: 'پیامک و درگاه پرداخت', icon: PlugZap, path: '/connections' },
   { label: 'محتوای سایت و ظاهر', icon: Settings, path: '/site-content' },
 ]
 

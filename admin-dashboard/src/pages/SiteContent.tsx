@@ -19,7 +19,7 @@ function writeDraft(content: ContentObject | null) {
     else sessionStorage.removeItem(DRAFT_KEY)
   } catch { /* The current form and refresh warning remain usable without storage. */ }
 }
-type FieldKind = 'text' | 'long' | 'image' | 'toggle' | 'select' | 'group' | 'list'
+type FieldKind = 'text' | 'long' | 'amount' | 'image' | 'toggle' | 'select' | 'group' | 'list'
 interface Field {
   key: string
   label: string
@@ -30,6 +30,7 @@ interface Field {
 
 const text = (key: string, label: string): Field => ({ key, label, kind: 'text' })
 const long = (key: string, label: string): Field => ({ key, label, kind: 'long' })
+const amount = (key: string, label: string): Field => ({ key, label, kind: 'amount' })
 const image = (key = 'image', label = 'تصویر'): Field => ({ key, label, kind: 'image' })
 const toggle = (key = 'enabled', label = 'نمایش این بخش'): Field => ({ key, label, kind: 'toggle' })
 const group = (key: string, label: string, fields: Field[]): Field => ({ key, label, kind: 'group', fields })
@@ -59,6 +60,7 @@ const fields: Field[] = [
     group('story', 'داستان فروشگاه', bannerFields),
     group('testimonials', 'نظرات خانواده‌ها', [toggle(), text('title', 'عنوان بخش نظرات'), long('subtitle', 'توضیح بخش نظرات')]),
   ]),
+  group('catalog', 'فیلترهای فروشگاه', [list('price_steps', 'مرزهای فیلتر قیمت', [amount('amount', 'مبلغ (تومان)')])]),
   list('benefits', 'مزایای خرید', [text('title', 'عنوان مزیت'), long('description', 'توضیح مزیت'), { key: 'icon', label: 'نماد مزیت', kind: 'select', options: [
     { value: 'shield', label: 'پرداخت امن' }, { value: 'truck', label: 'ارسال' }, { value: 'refresh', label: 'تعویض' }, { value: 'feather', label: 'لطافت' }, { value: 'package', label: 'بسته‌بندی' },
   ] }, toggle()]),
@@ -72,7 +74,7 @@ const fields: Field[] = [
 
 function emptyItem(definitions: Field[]): ContentObject {
   return Object.fromEntries(definitions.map(field => [field.key,
-    field.kind === 'toggle' ? field.key !== 'accent' : field.kind === 'list' ? [] : field.kind === 'group' ? emptyItem(field.fields || []) : field.kind === 'select' ? field.options?.[0]?.value || '' : '',
+    field.kind === 'toggle' ? field.key !== 'accent' : field.kind === 'list' ? [] : field.kind === 'group' ? emptyItem(field.fields || []) : field.kind === 'select' ? field.options?.[0]?.value || '' : field.kind === 'amount' ? 1000000 : '',
   ]))
 }
 
@@ -127,6 +129,7 @@ function FieldsEditor({ definitions, value, onChange, onUpload, path = '', label
     if (field.kind === 'toggle') return <label key={key} htmlFor={key} className="flex items-center gap-2 font-medium"><input id={key} type="checkbox" checked={current === true} onChange={event => change(event.target.checked)} className="h-4 w-4" />{label}</label>
     const inputClass = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100'
     if (field.kind === 'select') return <label key={key} className="block text-sm font-medium" htmlFor={key}>{label}<select id={key} className={inputClass} value={String(current || '')} onChange={event => change(event.target.value)}>{field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+    if (field.kind === 'amount') return <label key={key} className="block text-sm font-medium" htmlFor={key}>{label}<input id={key} type="number" min={1} step={1} dir="ltr" className={inputClass} value={Number(current) || ''} onChange={event => change(Math.round(Number(event.target.value)))} /></label>
     if (field.kind === 'image') return <div key={key} className="rounded-xl bg-gray-50 p-3"><label htmlFor={key} className="block text-sm font-medium">{label}<input id={key} type="text" dir="ltr" maxLength={2048} value={String(current || '')} onChange={event => change(event.target.value)} className={inputClass} placeholder="/images/storefront/... یا https://..." /></label>
       <div className="mt-3 flex flex-wrap items-center gap-4">
         {typeof current === 'string' && (/^(https?:\/\/|\/images\/|\/media\/)/i.test(current) || current === '/placeholder-product.svg') && <img src={storefrontAssetUrl(current)} alt={`پیش‌نمایش ${label}`} className="h-24 w-32 rounded-lg border bg-white object-contain" />}

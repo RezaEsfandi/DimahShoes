@@ -15,6 +15,7 @@ const Brands = lazy(() => import('./pages/Brands'))
 const Discounts = lazy(() => import('./pages/Discounts'))
 const Reviews = lazy(() => import('./pages/Reviews'))
 const Settings = lazy(() => import('./pages/Settings'))
+const Connections = lazy(() => import('./pages/Connections'))
 const Media = lazy(() => import('./pages/Media'))
 const Reports = lazy(() => import('./pages/Reports'))
 const Logs = lazy(() => import('./pages/Logs'))
@@ -53,6 +54,7 @@ const App: React.FC = () => {
             <Route path="discounts" element={<Discounts />} />
             <Route path="reviews" element={<Reviews />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="connections" element={<Connections />} />
             <Route path="media" element={<Media />} />
             <Route path="reports/*" element={<Reports />} />
             <Route path="logs" element={<Logs />} />
