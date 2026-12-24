@@ -40,6 +40,7 @@ interface OrderDetails {
   customer_email?: string
   status: 'pending' | 'paid' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded'
   payment_status: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled'
+  payment_method: { gateway: string; reference: string } | null
   shipping_full_name: string
   shipping_mobile: string
   shipping_province: string
@@ -88,6 +89,7 @@ const statusLabels = {
   cancelled: 'لغو شده',
 }
 
+const gatewayNames: Record<string, string> = { zarinpal: 'زرین‌پال', demo: 'درگاه آزمایشی', snapppay: 'اسنپ‌پی', digipay: 'دیجی‌پی', torobpay: 'ترب‌پی' }
 const paymentLabels = {
   cancelled: 'لغو شده',
   pending: 'در انتظار پرداخت',
@@ -217,7 +219,7 @@ const OrderDetail: React.FC = () => {
               <Clock className="w-5 h-5" />
               وضعیت سفارش
             </h3>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               {!isEditing ? (
                 <>
                   <div
@@ -238,6 +240,7 @@ const OrderDetail: React.FC = () => {
                     <CreditCard className="w-4 h-4" />
                     {paymentLabels[order.payment_status as keyof typeof paymentLabels]}
                   </div>
+                  {order.payment_method && <span className="text-sm text-gray-600">با {gatewayNames[order.payment_method.gateway] ?? order.payment_method.gateway}، کد پیگیری <b dir="ltr" className="select-all">{order.payment_method.reference}</b></span>}
                 </>
               ) : (
                 <select

@@ -27,8 +27,8 @@ class IntegrationTests(TestCase):
         self.client = APIClient()
         self.client.force_authenticate(self.staff)
 
-    def save(self, section, password='right-password', **values):
-        return self.client.patch(URL, {'section': section, 'password': password, 'values': values}, format='json')
+    def save(self, section, staff_password='right-password', /, **values):
+        return self.client.patch(URL, {'section': section, 'password': staff_password, 'values': values}, format='json')
 
     def test_only_staff_with_the_password_can_change_a_connection(self):
         self.assertEqual(self.save('payment', 'wrong', provider='zarinpal', merchant_id=MERCHANT).status_code, 400)
@@ -115,3 +115,29 @@ class IntegrationTests(TestCase):
         with patch('payments.utils.requests.post', return_value=reply({'data': {'code': 100, 'authority': 'A1'}, 'errors': []})):
             self.assertTrue(self.client.post(f'{URL}payment/test/').data['ok'])
         self.assertFalse(self.client.post(f'{URL}sms/test/', {'mobile': '09121234567'}).data['ok'])
+
+    def test_installment_keys_are_guarded_like_the_others(self):
+        keys = {'client_id': 'shop', 'client_secret': 'very-secret-1', 'username': 'user', 'password': 'very-secret-2', 'enabled': True}
+        self.assertEqual(self.save('snapppay', 'wrong', **keys).status_code, 400)
+        response = self.save('snapppay', **keys)
+        self.assertEqual(response.status_code, 200, response.data)
+        snapp, digi, torob = response.data['installments']
+        self.assertEqual((snapp['ready'], digi['ready'], torob['ready']), (True, False, False))
+        row = Integration.objects.get(name='snapppay')
+        for secret in ('very-secret-1', 'very-secret-2'):
+            self.assertNotIn(secret, row.secrets + str(row.config) + str(response.data))
+        for bad in ({'base_url': 'https://evil.example'}, {'base_url': 'http://api.snapppay.ir'}, {'base_url': 'https://snapppay.ir.evil.example'}, {'base_url': 'https://a@api.snapppay.ir'},
+                    {'base_url': 'http://127.0.0.1'}, {'min_amount': -1}, {'min_amount': 9, 'max_amount': 5}, {'max_amount': '5'}, {'client_id': ''}):
+            cache.clear()
+            self.assertEqual(self.save('snapppay', **{**keys, **bad}).status_code, 400, bad)
+        self.assertEqual(self.save('elsewhere', **keys).status_code, 400)
+
+    def test_installment_connection_can_be_tried(self):
+        self.assertFalse(self.client.post(f'{URL}snapppay/test/').data['ok'])
+        self.save('snapppay', client_id='c', client_secret='s', username='u', password='p')
+        with patch('payments.installments.requests.request', return_value=reply({'error': 'unauthorized'}, 401)):
+            self.assertFalse(self.client.post(f'{URL}snapppay/test/').data['ok'])
+        with patch('payments.installments.requests.request', side_effect=requests.ConnectionError()):
+            self.assertFalse(self.client.post(f'{URL}snapppay/test/').data['ok'])
+        with patch('payments.installments.requests.request', side_effect=[reply({'access_token': 't'}), reply({'successful': True, 'response': {'eligible': True}})]):
+            self.assertTrue(self.client.post(f'{URL}snapppay/test/').data['ok'])

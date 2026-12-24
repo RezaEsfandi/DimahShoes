@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import AccountShell from '@/components/account/AccountShell'
+import PayWays, { usePayWays } from '@/components/checkout/PayWays'
 import { EmptyBox, Loading } from '@/components/ui/bits'
 import { errorText, orderAPI, paymentAPI } from '@/lib/api'
 import { fa, faDate, mediaUrl, toman } from '@/lib/catalog'
@@ -17,7 +18,8 @@ function OrderDetail() {
   const id = Number(useParams<{ id: string }>().id)
   const client = useQueryClient()
   const { data: order, isPending, isError } = useQuery<Order>({ queryKey: ['order', id], queryFn: () => orderAPI.get(id), enabled: Number.isInteger(id) })
-  const pay = useMutation({ mutationFn: () => paymentAPI.initiate(id), onSuccess: (data) => window.location.assign(data.payment_url), onError: (error) => notify(errorText(error, 'درگاه باز نشد. کمی بعد دوباره امتحان کنید.'), 'bad') })
+  const { ways, way, pick, bank } = usePayWays(order?.status === 'pending' ? Number(order.total) : null)
+  const pay = useMutation({ mutationFn: () => paymentAPI.initiate(id, way?.slug), onSuccess: (data) => window.location.assign(data.payment_url), onError: (error) => notify(errorText(error, 'درگاه باز نشد. کمی بعد دوباره امتحان کنید.'), 'bad') })
   const cancel = useMutation({
     mutationFn: () => orderAPI.cancel(id),
     onSuccess: () => { client.invalidateQueries({ queryKey: ['order', id] }); client.invalidateQueries({ queryKey: ['orders'] }); notify('سفارش لغو شد.') },
@@ -36,7 +38,8 @@ function OrderDetail() {
       ) : <p className="mt-5 inline-block rounded bg-ink px-3 py-1 font-bold text-white">{ORDER_STATUS[order.status]}</p>}
       {order.status === 'pending' && (
         <div className="mt-6 rounded-box bg-well p-5"><p>این سفارش هنوز پرداخت نشده. کفش‌ها مدت کوتاهی برایتان کنار گذاشته می‌شوند و بعد به قفسه برمی‌گردند.</p>
-          <p className="mt-4 flex flex-wrap gap-3"><button type="button" onClick={() => pay.mutate()} disabled={pay.isPending} className="btn-main">پرداخت {toman(order.total)} تومان</button><button type="button" onClick={() => cancel.mutate()} disabled={cancel.isPending} className="btn underline">لغو سفارش</button></p></div>
+          {ways.length > 1 && <div className="mt-5"><PayWays ways={ways} way={way} pick={pick} /></div>}
+          <p className="mt-4 flex flex-wrap gap-3"><button type="button" onClick={() => pay.mutate()} disabled={pay.isPending} className="btn-main">پرداخت {toman(order.total)} تومان{!bank && ` با ${way!.name}`}</button><button type="button" onClick={() => cancel.mutate()} disabled={cancel.isPending} className="btn underline">لغو سفارش</button></p></div>
       )}
       {order.tracking_code && <p className="mt-6">کد رهگیری پست: <b dir="ltr" className="select-all">{order.tracking_code}</b></p>}
       <div className="mt-8 grid gap-10 xl:grid-cols-[1fr_300px]">

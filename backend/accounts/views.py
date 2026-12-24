@@ -1,4 +1,5 @@
 import logging
+from functools import partial
 
 from rest_framework import status, generics, permissions, filters
 from rest_framework.response import Response
@@ -19,7 +20,7 @@ from .serializers import (
     ContactMessageSerializer, AdminContactMessageSerializer, SiteSettingSerializer
 )
 from . import sessions
-from .integrations import describe, payment_config, save_payment, save_sms, sms_config
+from .integrations import INSTALLMENTS, describe, save_installment, installment_config, payment_config, save_payment, save_sms, sms_config
 from .utils import SmsError, deliver_code, send_code
 from .auth_limits import (client_address, require_rate, require_resend_cooldown,
                           admin_identity, require_admin_budget, clear_admin_failures)
@@ -356,7 +357,8 @@ class AdminIntegrationsView(APIView):
         password = request.data.get('password')
         if not isinstance(password, str) or not request.user.check_password(password):
             return Response({'password': ['رمز عبور درست نیست.']}, status=400)
-        save = {'sms': save_sms, 'payment': save_payment}.get(request.data.get('section'))
+        section = request.data.get('section')
+        save = {'sms': save_sms, 'payment': save_payment, **{slug: partial(save_installment, slug) for slug in INSTALLMENTS}}.get(section) if isinstance(section, str) else None
         values = request.data.get('values')
         if save is None or not isinstance(values, dict):
             return Response({'section': ['بخش معتبر نیست.']}, status=400)
@@ -381,6 +383,19 @@ class AdminIntegrationTestView(APIView):
             simulated = sms_config()['provider'] == 'console'
             return Response({'ok': True, 'message': 'حالت آزمایشی روشن است و پیامکی فرستاده نشد.' if simulated else 'سرویس پیامک پذیرفت. اگر تا یک دقیقه نرسید، گزارش ارسال را در پنل پیامک ببینید.'})
         from payments.utils import GatewayUnavailable, initiate_zarinpal_payment
+        if section in INSTALLMENTS:
+            from payments.installments import Refused, provider
+            if not installment_config(section)['complete']:
+                return Response({'ok': False, 'message': 'اول هر چهار کلید را ذخیره کنید.'})
+            try:
+                provider(section).check()
+            except Refused as error:
+                return Response({'ok': False, 'message': str(error)})
+            except GatewayUnavailable:
+                return Response({'ok': False, 'message': 'جواب نداد. نشانی سرویس را بررسی کنید و بپرسید آی‌پی سرور شما را ثبت کرده‌اند یا نه.'})
+            return Response({'ok': True, 'message': 'کلیدها پذیرفته شد. قبل از فروش، یک خرید کوچک واقعی هم امتحان کنید.'})
+        if section != 'payment':
+            return Response(status=404)
         config = payment_config()
         if config['provider'] == 'demo':
             return Response({'ok': True, 'message': 'درگاه آزمایشی داخلی روشن است و به بانک وصل نمی‌شود.'})

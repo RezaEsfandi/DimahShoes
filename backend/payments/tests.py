@@ -82,8 +82,8 @@ class DemoPaymentTest(TestCase):
 @override_settings(PAYMENT_PROVIDER='zarinpal', SMS_PROVIDER='console', ZARINPAL_SANDBOX=False,
                    ZARINPAL_MERCHANT_ID='00000000-0000-4000-8000-000000000001')
 class PaymentStockFinalizationTest(TestCase):
-    @patch('payments.views.send_order_notification_to_owner')
-    @patch('payments.views.verify_zarinpal_payment', return_value=(True, 'REF-TWO', '', None))
+    @patch('payments.settlement.send_order_notification_to_owner')
+    @patch('payments.settlement.verify_zarinpal_payment', return_value=(True, 'REF-TWO', '', None))
     def test_sales_count_sums_multiple_variants_of_one_product(self, verify_mock, notify_mock):
         from orders.models import OrderItem
         product = self.variant.product
@@ -148,8 +148,8 @@ class PaymentStockFinalizationTest(TestCase):
             status='pending',
         )
 
-    @patch('payments.views.send_order_notification_to_owner')
-    @patch('payments.views.verify_zarinpal_payment')
+    @patch('payments.settlement.send_order_notification_to_owner')
+    @patch('payments.settlement.verify_zarinpal_payment')
     def test_successful_payment_consumes_reserved_stock_once(self, verify_mock, notify_mock):
         verify_mock.return_value = (True, 'REF-1', 'TRACK-1', None)
 
@@ -245,7 +245,7 @@ class PaymentStockFinalizationTest(TestCase):
         self.assertEqual(self.initiate().status_code, 502)
         self.assertFalse(Payment.objects.exists())
 
-    @patch('payments.views.send_order_notification_to_owner')
+    @patch('payments.settlement.send_order_notification_to_owner')
     @patch('payments.utils.requests.post')
     def test_already_verified_still_completes_the_order(self, post, _notify):
         post.return_value = self.answer({'code': 101, 'ref_id': 201, 'card_pan': '502229******5995'})
@@ -253,7 +253,7 @@ class PaymentStockFinalizationTest(TestCase):
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, 'paid')
 
-    @patch('payments.views.send_order_notification_to_owner')
+    @patch('payments.settlement.send_order_notification_to_owner')
     @patch('payments.utils.requests.post')
     def test_silent_bank_leaves_the_payment_open_until_it_answers(self, post, _notify):
         post.side_effect = requests.Timeout()
@@ -278,7 +278,7 @@ class PaymentStockFinalizationTest(TestCase):
         post.return_value = self.answer({'code': 100, 'authority': 'A00000000000000000000000000000000002'})
         self.assertTrue(self.initiate().data['authority'].endswith('2'))
 
-    @patch('payments.views.send_order_notification_to_owner')
+    @patch('payments.settlement.send_order_notification_to_owner')
     @patch('payments.utils.requests.post')
     def test_expired_page_that_was_paid_is_found_instead_of_charging_twice(self, post, _notify):
         Payment.objects.update(created_at=timezone.now() - timedelta(minutes=15))

@@ -59,7 +59,7 @@ class ProductionBootstrapTests(TestCase):
         payment = Payment.objects.create(user=user, order=order, amount=100, gateway='zarinpal', authority='missing-provider-fixture')
         client = APIClient()
         client.force_authenticate(user)
-        with patch('payments.views.verify_zarinpal_payment', return_value=(False, None, None, 'Unavailable')) as provider:
+        with patch('payments.settlement.verify_zarinpal_payment', return_value=(False, None, None, 'Unavailable')) as provider:
             response = client.post('/api/v1/payments/verify/', {'authority': payment.authority}, format='json')
             self.assertEqual(response.status_code, 503)
             provider.assert_not_called()

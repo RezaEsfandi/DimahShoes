@@ -95,3 +95,19 @@ Restore stops this project's writers, restores PostgreSQL transactionally, repla
 Record the current commit and make a verified backup before updating. Check out the new reviewed revision, run the same `deploy` command, inspect health and public behavior. To roll back application images, return to the prior known-good revision and rebuild only after confirming its compatibility with the migrated database. Do not automatically reverse Django migrations or restore a production database solely to revert UI code. Prefer a forward fix for incompatible schema changes. Never run global Docker cleanup/prune or `down --volumes` against a real production project.
 
 CI repeats backend tests/migration checks/dependency audit, frontend/admin audit/build, server fetch regressions, operations tests, and an isolated production Compose build with gateway/media/SSR/auth/provider checks and browser coverage. It needs no purchased service accounts.
+
+## Installment payments (SnappPay, DigiPay, TorobPay)
+
+These sit beside the main gateway and stay off until their keys are saved and switched on in the panel, under «پیامک و درگاه پرداخت». Each needs a contract with the company, which then gives a client ID, client secret, username and password.
+
+1. Give the company the server's public IP and the return address shown on its card (`https://<shop>/payment/return/<name>`). The shop's domain must match the one registered with them.
+2. Save the keys, press «بررسی اتصال», then switch «به مشتری نشان بده» on.
+3. Make one small real purchase and check it in the company's own panel before announcing it. Refunds and cancellations after payment are made in that panel too.
+
+What each integration is based on:
+
+- SnappPay: its "Online Purchase by Merchants" document, version 1.7.
+- TorobPay: the client inside its own WooCommerce plugin, which uses the same protocol.
+- DigiPay: open-source modules written from its document, not the document itself. Compare `DigiPay` in `backend/payments/installments.py` with the document they give you, especially whether credit purchases need a delivery call after payment.
+
+None of them has been tried against a real account. The automated tests use stand-ins that answer as documented. If the connection breaks while a payment is being confirmed, the scheduled order clean-up asks the company again and finishes it, so keep Celery beat running.

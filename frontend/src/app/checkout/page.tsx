@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import AddressForm, { type Address } from '@/components/account/AddressForm'
 import RequireMember from '@/components/account/RequireMember'
+import PayWays, { usePayWays } from '@/components/checkout/PayWays'
 import { EmptyBox, Loading } from '@/components/ui/bits'
 import { addressAPI, checkoutAPI, errorText, orderAPI, paymentAPI, rows } from '@/lib/api'
 import { fa, toman } from '@/lib/catalog'
@@ -38,6 +39,8 @@ function Checkout() {
   const method = methods.data?.find((item) => item.id === pickedShipping) ?? methods.data?.[0]
   const cost = (item: Shipping) => (item.free_shipping_threshold !== null && subtotal >= Number(item.free_shipping_threshold) ? 0 : Number(item.base_cost))
   const discount = coupon && coupon.for === subtotal ? coupon.discount : 0
+  const payable = Math.max(0, subtotal - discount + (method ? cost(method) : 0))
+  const { ways, way, pick, bank } = usePayWays(synced && method && payable ? payable : null)
 
   const saveAddress = useMutation({
     mutationFn: (data: unknown) => addressAPI.create(data),
@@ -55,7 +58,7 @@ function Checkout() {
       // The pairs are reserved by the order now, so the cart is done.
       setLeaving(true)
       useCart.getState().replace([])
-      try { window.location.assign((await paymentAPI.initiate(order.id)).payment_url) } catch (error) {
+      try { window.location.assign((await paymentAPI.initiate(order.id, way?.slug)).payment_url) } catch (error) {
         notify(errorText(error, 'سفارش ثبت شد ولی درگاه باز نشد. از همین صفحه دوباره پرداخت کنید.'), 'bad')
         router.replace(`/orders/${order.id}`)
       }
@@ -86,13 +89,15 @@ function Checkout() {
           </section>
 
           <section aria-labelledby="how">
-            <h2 id="how" className="text-xl font-bold">با چه روشی؟</h2>
+            <h2 id="how" className="text-xl font-bold">چطور بفرستیم؟</h2>
             {methods.data.length ? (
               <div role="radiogroup" aria-labelledby="how" className="mt-4 grid gap-3">
                 {methods.data.map((item) => <label key={item.id} className={card}><input type="radio" name="shipping" checked={method?.id === item.id} onChange={() => setShipping(item.id)} className="mt-1.5 h-4 w-4 shrink-0 accent-oxblood" /><span className="flex-1"><span className="flex justify-between gap-4"><b>{item.name}</b><b>{cost(item) ? `${toman(cost(item))} تومان` : 'رایگان'}</b></span><span className="block text-sm text-ink-soft">{fa(item.estimated_days_min)} تا {fa(item.estimated_days_max)} روز کاری{item.description && `. ${item.description}`}</span></span></label>)}
               </div>
             ) : <p className="mt-3 text-anar">فعلاً روش ارسال فعالی نداریم. از صفحهٔ تماس خبرمان کنید.</p>}
           </section>
+
+          <PayWays ways={ways} way={way} pick={pick} />
 
           <section><label htmlFor="notes" className="text-xl font-bold">چیزی هست که باید بدانیم؟</label><textarea id="notes" value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={500} rows={3} placeholder="اختیاری؛ مثلاً زنگ واحد خراب است، تماس بگیرید." className="field mt-3" /></section>
         </div>
@@ -104,9 +109,9 @@ function Checkout() {
           </form>
           <dl className="mt-4 space-y-2 border-t border-line pt-4">
             <Row label="جمع کفش‌ها" value={toman(subtotal)} />{discount > 0 && <Row label={`تخفیف ${coupon!.code}`} value={`${toman(discount)}−`} />}{method && <Row label="ارسال" value={cost(method) ? toman(cost(method)) : 'رایگان'} />}
-            <div className="flex items-baseline justify-between border-t border-ink pt-3"><dt className="font-bold">قابل پرداخت</dt><dd className="text-xl font-extrabold">{toman(Math.max(0, subtotal - discount + (method ? cost(method) : 0)))} <span className="text-sm font-normal">تومان</span></dd></div>
+            <div className="flex items-baseline justify-between border-t border-ink pt-3"><dt className="font-bold">قابل پرداخت</dt><dd className="text-xl font-extrabold">{toman(payable)} <span className="text-sm font-normal">تومان</span></dd></div>
           </dl>
-          <button type="button" disabled={!address || !method || showForm || place.isPending} onClick={() => place.mutate()} className="btn-main mt-5 min-h-[54px] w-full text-[17px]">{place.isPending ? 'در حال ثبت…' : 'رفتن به درگاه بانک'}</button>
+          <button type="button" disabled={!address || !method || showForm || place.isPending} onClick={() => place.mutate()} className="btn-main mt-5 min-h-[54px] w-full text-[17px]">{place.isPending ? 'در حال ثبت…' : bank ? 'رفتن به درگاه بانک' : `رفتن به ${way!.name}`}</button>
           {showForm && <p className="mt-2 text-center text-sm text-ink-soft">اول نشانی را ذخیره کنید.</p>}
         </aside>
       </div>

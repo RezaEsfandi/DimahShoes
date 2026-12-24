@@ -89,8 +89,9 @@ export const reviewAPI = {
   remove: (id: number) => remove(`/reviews/${id}/`),
 }
 export const paymentAPI = {
-  initiate: (orderId: number) => post('/payments/initiate/', { order_id: orderId, callback_url: `${window.location.origin}/payment/verify` }),
-  verify: (authority: string) => post('/payments/verify/', { authority }),
+  methods: (amount: number) => get<any>('/payments/methods/', { amount }),
+  initiate: (orderId: number, gateway = '') => post('/payments/initiate/', { order_id: orderId, gateway, callback_url: `${window.location.origin}/payment/verify` }),
+  verify: (authority: string, returned: { state?: string; tracking?: string } = {}) => post('/payments/verify/', { authority, ...returned }),
   demoDetails: (authority: string) => get<any>('/payments/demo/', { authority }),
   demoConfirm: (authority: string, outcome: 'approved' | 'failed' | 'cancelled') => post('/payments/demo/', { authority, outcome }),
 }

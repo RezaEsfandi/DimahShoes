@@ -46,6 +46,9 @@ def cancel_pending_order(order: Order) -> bool:
 
 def expire_stale_pending_orders() -> int:
     """Cancel stale unpaid orders that do not have an active payment attempt."""
+    from payments.settlement import finish_interrupted, interrupted
+    # Money may already be held for these; finish them before deciding that an order was never paid.
+    finish_interrupted()
     timeout_minutes = getattr(settings, 'ORDER_RESERVATION_MINUTES', 30)
     cutoff = timezone.now() - timedelta(minutes=timeout_minutes)
 
@@ -63,6 +66,9 @@ def expire_stale_pending_orders() -> int:
             if order.status != 'pending' or order.created_at >= cutoff:
                 continue
             if order.payments.filter(status='success').exists():
+                continue
+
+            if interrupted().filter(order=order).exists():
                 continue
 
             # Pending gateway attempts older than the reservation window are no

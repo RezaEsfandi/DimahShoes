@@ -20,6 +20,8 @@ class PaymentSerializer(serializers.ModelSerializer):
 
 class InitiatePaymentSerializer(serializers.Serializer):
     order_id = serializers.IntegerField()
+    # Empty means the shop's main gateway.
+    gateway = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
     callback_url = serializers.URLField()
 
     def validate_callback_url(self, value):
@@ -34,3 +36,6 @@ class InitiatePaymentSerializer(serializers.Serializer):
 
 class VerifyPaymentSerializer(serializers.Serializer):
     authority = serializers.CharField(max_length=255)
+    # What the installment gateways added to the return address. Hints only; the provider is asked either way.
+    state = serializers.ChoiceField(choices=['OK', 'NOK'], required=False)
+    tracking = serializers.RegexField(r'^[\w-]{4,64}$', required=False)

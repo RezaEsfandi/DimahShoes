@@ -16,6 +16,9 @@ class Payment(models.Model):
     GATEWAY_CHOICES = [
         ('zarinpal', _('ZarinPal')),
         ('demo', _('Development simulation')),
+        ('snapppay', _('SnappPay')),
+        ('digipay', _('DigiPay')),
+        ('torobpay', _('TorobPay')),
     ]
     
     user = models.ForeignKey(

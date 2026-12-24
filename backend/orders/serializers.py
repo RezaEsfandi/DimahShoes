@@ -77,11 +77,12 @@ class OrderDetailSerializer(serializers.ModelSerializer):
     customer_mobile = serializers.CharField(source='user.mobile', read_only=True)
     customer_email = serializers.EmailField(source='user.email', read_only=True, allow_null=True)
     payment_status = serializers.SerializerMethodField()
+    payment_method = serializers.SerializerMethodField()
     
     class Meta:
         model = Order
         fields = [
-            'id', 'order_number', 'status', 'payment_status',
+            'id', 'order_number', 'status', 'payment_status', 'payment_method',
             'customer_name', 'customer_mobile', 'customer_email',
             'shipping_full_name', 'shipping_mobile', 'shipping_province', 
             'shipping_city', 'shipping_address', 'shipping_postal_code',
@@ -92,6 +93,10 @@ class OrderDetailSerializer(serializers.ModelSerializer):
     
     def get_payment_status(self, obj):
         return order_payment_status(obj)
+
+    def get_payment_method(self, obj):
+        payment = next((item for item in obj.payments.all() if item.status in {'success', 'refunded'}), None)
+        return {'gateway': payment.gateway, 'reference': payment.ref_id} if payment else None
 
 
 class CouponSerializer(serializers.ModelSerializer):

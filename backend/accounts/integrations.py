@@ -28,6 +28,12 @@ SMS_FIELDS = {
     'custom': (('url',), ('api_key',), ('url', 'api_key')),
 }
 PAYMENT_PROVIDERS = {'demo', 'zarinpal'}
+# Offered beside the main gateway. Keys go only to these hosts, and customers are only sent to them.
+INSTALLMENTS = {
+    'snapppay': {'name': 'اسنپ‌پی', 'base_url': 'https://api.snapppay.ir', 'hosts': ('snapppay.ir',)},
+    'digipay': {'name': 'دیجی‌پی', 'base_url': 'https://api.mydigipay.com/digipay/api', 'hosts': ('mydigipay.com', 'mydigipay.info')},
+    'torobpay': {'name': 'ترب‌پی', 'base_url': 'https://cpg.torobpay.com', 'hosts': ('torobpay.com',)},
+}
 UUID = re.compile(r'[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}')
 
 
@@ -80,8 +86,23 @@ def payment_config():
     return {**config, 'ready': ready}
 
 
+def installment_config(slug):
+    """complete: every key is there. ready: complete and switched on for customers."""
+    config = {'enabled': False, 'client_id': '', 'username': '', 'client_secret': '', 'password': '', 'note': '', 'min_amount': 0, 'max_amount': 0,
+              'base_url': INSTALLMENTS[slug]['base_url'], **(_load(slug) or {})}
+    complete = all(config[key] for key in ('base_url', 'client_id', 'client_secret', 'username', 'password'))
+    return {**config, 'complete': complete, 'ready': complete and config['enabled'] is True}
+
+
 def _hint(value):
     return f'••••{value[-4:]}' if value and len(value) > 8 else ('••••' if value else '')
+
+
+def _describe_installment(slug):
+    config = installment_config(slug)
+    return {'slug': slug, 'name': INSTALLMENTS[slug]['name'], 'default_url': INSTALLMENTS[slug]['base_url'],
+            **{key: config[key] for key in ('enabled', 'complete', 'ready', 'base_url', 'client_id', 'username', 'note', 'min_amount', 'max_amount')},
+            'client_secret_hint': _hint(config['client_secret']), 'password_hint': _hint(config['password'])}
 
 
 def describe():
@@ -94,6 +115,7 @@ def describe():
                 **{key: str(sms.get(key) or '') for key in ('username', 'template', 'param', 'sender', 'url')}},
         'payment': {'provider': payment['provider'], 'sandbox': bool(payment.get('sandbox')), 'ready': payment['ready'],
                     'merchant_id_hint': _hint(payment.get('merchant_id', ''))},
+        'installments': [_describe_installment(slug) for slug in INSTALLMENTS],
     }
 
 
@@ -141,3 +163,28 @@ def save_payment(data):
     if provider == 'zarinpal' and not UUID.fullmatch(merchant):
         raise ValidationError({'merchant_id': 'کد پذیرنده ۳۶ نویسه است، مثل xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.'})
     _store('payment', {'provider': provider, 'sandbox': sandbox}, {'merchant_id': merchant} if merchant else {})
+
+
+def save_installment(slug, data):
+    about, previous = INSTALLMENTS[slug], installment_config(slug)
+    config = {key: _text(data, key) for key in ('client_id', 'username', 'note')}
+    config['base_url'] = (_text(data, 'base_url') or about['base_url']).rstrip('/')
+    url = urlsplit(config['base_url'])
+    local = settings.DEBUG and url.scheme == 'http' and url.hostname in {'localhost', '127.0.0.1'}
+    known = url.scheme == 'https' and any(url.hostname == host or (url.hostname or '').endswith('.' + host) for host in about['hosts'])
+    if url.username or url.query or url.fragment or not (known or local):
+        raise ValidationError({'base_url': f"نشانی باید روی دامنهٔ خود {about['name']} باشد."})
+    for key in ('min_amount', 'max_amount'):
+        value = data.get(key, 0)
+        if type(value) is not int or not 0 <= value <= 1_000_000_000:
+            raise ValidationError({key: 'مبلغ را به تومان و با عدد وارد کنید.'})
+        config[key] = value
+    if config['max_amount'] and config['max_amount'] < config['min_amount']:
+        raise ValidationError({'max_amount': 'سقف باید از کف بیشتر باشد.'})
+    # A stored key is kept while its box stays empty, but never carried over to another address or account.
+    same = previous['base_url'] == config['base_url'] and previous['client_id'] == config['client_id'] and previous['username'] == config['username']
+    secrets = {key: _text(data, key, 500) or (previous[key] if same else '') for key in ('client_secret', 'password')}
+    config['enabled'] = data.get('enabled') is True
+    if config['enabled'] and not all({**config, **secrets}[key] for key in ('client_id', 'client_secret', 'username', 'password')):
+        raise ValidationError({'enabled': 'برای روشن کردن، هر چهار کلید را وارد کنید.'})
+    _store(slug, config, {key: value for key, value in secrets.items() if value})

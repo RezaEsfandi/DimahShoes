@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { apiClient } from '../utils/api'
+import { STOREFRONT_ORIGIN, apiClient } from '../utils/api'
 
 type State = {
   test_mode_available: boolean
   sms: Record<'provider' | 'owner_mobile' | 'api_key_hint' | 'username' | 'template' | 'param' | 'sender' | 'url', string> & { ready: boolean }
   payment: { provider: string; sandbox: boolean; ready: boolean; merchant_id_hint: string }
+  installments: Service[]
 }
+type Service = { slug: string; name: string; enabled: boolean; complete: boolean; ready: boolean; base_url: string; default_url: string; client_id: string; username: string; note: string; min_amount: number; max_amount: number; client_secret_hint: string; password_hint: string }
 type Box = { key: string; label: string; help?: string; optional?: boolean }
 
 const line: Box = { key: 'sender', label: 'شمارهٔ خط ارسال', help: 'برای پیامک سفارش‌ها. کد ورود بدون آن هم می‌رود.', optional: true }
@@ -39,12 +41,14 @@ export default function Connections() {
     <div><h1 className="text-3xl font-bold">پیامک و درگاه پرداخت</h1><p className="mt-1 text-gray-600">کلیدها رمزنگاری‌شده ذخیره می‌شوند و بعد از ذخیره دیگر نمایش داده نمی‌شوند.</p></div>
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {state && <div className="grid items-start gap-6 xl:grid-cols-2"><Payment state={state} onSaved={setState} /><Sms state={state} onSaved={setState} /></div>}
+    {state && <div><h2 className="text-2xl font-bold">پرداخت قسطی</h2><p className="mt-1 text-gray-600">کنار درگاه اصلی به مشتری نشان داده می‌شود. اول با هر شرکت قرارداد ببندید، بعد کلیدهایی را که می‌دهد اینجا وارد کنید.</p>
+      <div className="mt-4 grid items-start gap-6 xl:grid-cols-3">{state.installments.map(item => <Installment key={item.slug} item={item} state={state} onSaved={setState} />)}</div></div>}
   </div>
 }
 
 /** Saving, the password that guards it, and trying the saved connection: the same for both cards. */
-function Card({ title, section, ready, test, state, values, onSaved, children, testBody, testLabel }: {
-  title: string; section: 'sms' | 'payment'; ready: boolean; test: boolean; state: State; values: Record<string, unknown>
+function Card({ title, section, ready, off = false, test, state, values, onSaved, children, testBody, testLabel }: {
+  title: string; section: string; ready: boolean; off?: boolean; test: boolean; state: State; values: Record<string, unknown>
   onSaved: (state: State) => void; children: React.ReactNode; testBody: React.ReactNode; testLabel: string
 }) {
   const [password, setPassword] = useState('')
@@ -63,13 +67,13 @@ function Card({ title, section, ready, test, state, values, onSaved, children, t
   }
   const note = (value: { ok: boolean; text: string } | null) => value && <p role="status" className={`text-sm font-semibold ${value.ok ? 'text-green-800' : 'text-red-700'}`}>{value.text}</p>
   return <section aria-label={title} className="rounded-xl border border-gray-200 bg-white p-5">
-    <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-bold">{title}</h2><Badge ready={ready} test={test} /></div>
+    <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-bold">{title}</h2>{off ? <span className="rounded-full bg-gray-100 px-3 py-1 text-sm font-semibold text-gray-700">خاموش</span> : <Badge ready={ready} test={test} />}</div>
     <form onSubmit={save} className="mt-5 space-y-4">
       {children}
       <label className="block">رمز ورود شما به پنل<input type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className={field} /><span className="text-sm text-gray-500">چون این بخش مسیر پول و کد ورود مشتری را تعیین می‌کند.</span></label>
       <div className="flex items-center gap-4"><button disabled={busy} className="btn-primary">ذخیره</button>{note(message)}</div>
     </form>
-    <form onSubmit={attempt} className="mt-5 space-y-3 border-t pt-4">{testBody}<div className="flex flex-wrap items-center gap-4"><button disabled={busy || !ready || !state} className="btn-secondary disabled:opacity-40">{testLabel}</button>{note(result)}</div></form>
+    <form onSubmit={attempt} className="mt-5 space-y-3 border-t pt-4">{testBody}<div className="flex flex-wrap items-center gap-4"><button disabled={busy || !(ready || off) || !state} className="btn-secondary disabled:opacity-40">{testLabel}</button>{note(result)}</div></form>
   </section>
 }
 
@@ -104,5 +108,29 @@ function Sms({ state, onSaved }: { state: State; onSaved: (state: State) => void
       <input dir="ltr" type={box.key === 'api_key' ? 'password' : 'text'} autoComplete="off" spellCheck={false} value={values[box.key]} onChange={set(box.key)} required={!box.optional && !(box.key === 'api_key' && stored && sms.api_key_hint)} placeholder={box.key === 'api_key' && stored && sms.api_key_hint ? `${sms.api_key_hint}   (ذخیره شده)` : ''} className={field} />
       {box.help && <span className="text-sm text-gray-500">{box.help}</span>}</label>)}
     <label className="block">موبایل شما برای خبر سفارش تازه <span className="text-sm text-gray-500">(اختیاری)</span><input dir="ltr" inputMode="tel" value={values.owner_mobile} onChange={set('owner_mobile')} placeholder="09123456789" className={field} /></label>
+  </Card>
+}
+
+function Installment({ item, state, onSaved }: { item: Service; state: State; onSaved: (state: State) => void }) {
+  const fresh = (from: Service) => ({ client_id: from.client_id, username: from.username, client_secret: '', password: '', note: from.note, base_url: from.base_url, min_amount: from.min_amount ? String(from.min_amount) : '', max_amount: from.max_amount ? String(from.max_amount) : '' })
+  const [values, setValues] = useState<Record<string, string>>(fresh(item))
+  const [enabled, setEnabled] = useState(item.enabled)
+  const set = (key: string) => (event: React.ChangeEvent<HTMLInputElement>) => setValues({ ...values, [key]: event.target.value })
+  const amount = (key: string) => Number(values[key].replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))).replace(/[^0-9]/g, ''))
+  const box = (key: string, label: string, hint = '') => <label className="block">{label}<input dir="ltr" type={key === 'client_secret' || key === 'password' ? 'password' : 'text'} autoComplete="off" spellCheck={false} value={values[key]} onChange={set(key)} placeholder={hint && `${hint}   (ذخیره شده)`} className={field} /></label>
+  return <Card title={item.name} section={item.slug} ready={item.ready} off={item.complete && !item.enabled} test={false} state={state}
+    onSaved={next => { setValues(fresh(next.installments.find(other => other.slug === item.slug)!)); onSaved(next) }}
+    values={{ ...values, enabled, min_amount: amount('min_amount'), max_amount: amount('max_amount') }}
+    testLabel="بررسی اتصال" testBody={<p className="text-sm text-gray-600">فقط کلیدها آزمایش می‌شود و خریدی ثبت نمی‌شود.</p>}>
+    <label className="flex gap-2 font-semibold"><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} />به مشتری نشان بده</label>
+    <div className="rounded-lg bg-gray-50 p-3 text-sm leading-6">نشانی بازگشت، اگر خواستند:<b dir="ltr" className="block select-all break-all">{STOREFRONT_ORIGIN}/payment/return/{item.slug}</b>آی‌پی سرور سایت را هم به {item.name} بدهید؛ بعضی از این شرکت‌ها فقط به آی‌پی ثبت‌شده جواب می‌دهند.</div>
+    {box('client_id', 'Client ID')}
+    {box('client_secret', 'Client Secret', item.client_secret_hint)}
+    {box('username', 'نام کاربری')}
+    {box('password', `رمز سرویس ${item.name}`, item.password_hint)}
+    <label className="block">جملهٔ زیر گزینه <span className="text-sm text-gray-500">(اختیاری)</span><input maxLength={200} value={values.note} onChange={set('note')} placeholder="مثلاً: در چند قسط، با شرایط همان شرکت" className={field} /></label>
+    <details><summary className="cursor-pointer text-sm font-semibold">سقف مبلغ و نشانی سرویس</summary><div className="mt-3 space-y-4">
+      <div className="grid grid-cols-2 gap-3">{box('min_amount', 'از (تومان)')}{box('max_amount', 'تا (تومان)')}</div>
+      {box('base_url', 'نشانی سرویس')}<p className="text-sm text-gray-500">فقط اگر {item.name} نشانی دیگری داد عوضش کنید. پیش‌فرض: <span dir="ltr">{item.default_url}</span></p></div></details>
   </Card>
 }
