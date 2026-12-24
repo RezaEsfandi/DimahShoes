@@ -2,16 +2,24 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { useShopSizes } from '@/app/providers'
 import { fa, sizeForFoot } from '@/lib/catalog'
 import { notify, useMySize } from '@/lib/shopper'
 
-const MIN = 22, MAX = 30
 const STEPS = ['پاشنه را به دیوار بچسبانید و روی یک کاغذ بایستید.', 'جلوی بلندترین انگشت خط بکشید.', 'از لبهٔ کاغذ تا خط را اندازه بگیرید؛ پای بزرگ‌تر ملاک است.']
 
-export default function FootSizer({ compact = false }: { compact?: boolean }) {
-  const [length, setLength] = useState(24.5)
+/** `sizes` narrows the answer to one shoe's run; otherwise it is everything the shop sells. */
+export default function FootSizer({ compact = false, sizes }: { compact?: boolean; sizes?: string[] }) {
+  const shop = useShopSizes()
+  const run = (sizes ?? shop).filter((item) => Number(item) >= 15 && Number(item) <= 55)
+  const [first, last] = [Number(run[0]), Number(run[run.length - 1])]
+  const footFor = (value: number) => Math.round((value / 1.5 - 1.5) * 10) / 10
+  const [min, max] = [Math.max(8, Math.floor(footFor(first)) - 1), Math.min(30, Math.ceil(footFor(last)) + 1)]
+  const [length, setLength] = useState(() => (run.length ? footFor(Number(run[Math.floor((run.length - 1) / 2)])) : 24))
   const { size: mine, set } = useMySize()
-  const size = Math.min(46, Math.max(36, sizeForFoot(length)))
+  if (!run.length) return null
+  const exact = sizeForFoot(length)
+  const size = Number(run.reduce((best, item) => (Math.abs(Number(item) - exact) < Math.abs(Number(best) - exact) ? item : best)))
   // The drawing shares the ruler's scale: 30cm fills 600 units.
   const foot = length * 20
   return (
@@ -41,7 +49,7 @@ export default function FootSizer({ compact = false }: { compact?: boolean }) {
           </svg>
           <label className="mt-3 block" dir="rtl">
             <span className="text-sm font-bold">طول پا: {length.toLocaleString('fa-IR', { minimumFractionDigits: 1 })} سانتی‌متر</span>
-            <input type="range" min={MIN} max={MAX} step={0.1} value={length} onChange={(event) => setLength(Number(event.target.value))} dir="ltr" className="mt-2 h-8 w-full accent-oxblood" />
+            <input type="range" min={min} max={max} step={0.1} value={length} onChange={(event) => setLength(Number(event.target.value))} dir="ltr" className="mt-2 h-8 w-full accent-oxblood" />
           </label>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-4">

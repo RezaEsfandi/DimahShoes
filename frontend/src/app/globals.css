@@ -27,7 +27,8 @@
   .field { @apply block w-full rounded border border-ink/40 bg-white px-3 text-[15px] outline-none placeholder:text-ink-soft/70 focus:border-navy focus:ring-2 focus:ring-navy/25; min-height: 46px; }
   textarea.field { @apply py-2.5; }
 
-  /* The ruler: eleven sizes, half ticks between them. */
+  /* The ruler: as many sizes as the panel lists, half ticks between them. A long run scrolls. */
+  .ruler { display: grid; grid-template-columns: repeat(var(--sizes), minmax(29px, 1fr)); overflow-x: auto; }
   .ruler-tick::before, .ruler-tick::after { content: ''; position: absolute; top: 0; width: 1.5px; background: currentColor; }
   .ruler-tick::before { inset-inline-start: 50%; height: 14px; }
   .ruler-tick::after { inset-inline-start: 0; height: 8px; opacity: 0.6; }

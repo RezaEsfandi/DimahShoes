@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useContent } from '@/app/providers'
-import { fa, mediaUrl, type Category } from '@/lib/catalog'
+import { fa, liveHref, mediaUrl, type Category } from '@/lib/catalog'
 import { useSession } from '@/lib/session'
 import { cartCount, useCart } from '@/lib/shopper'
 import { isPublishedStorefrontLink } from '@/lib/storefront-content'
@@ -22,7 +22,10 @@ export default function Header({ categories }: { categories: Category[] }) {
   const menu = useRef<HTMLDialogElement>(null)
   const bar = useRef<HTMLElement>(null)
   const departments = content.navigation_auto_categories ? categories : []
-  const extra = content.navigation.filter((item) => item.enabled && item.href !== '/products')
+  const extra = content.navigation.flatMap((item) => {
+    const target = item.enabled && item.href !== '/products' ? (categories.length ? liveHref(item.href, categories) : item.href) : null
+    return target ? [{ ...item, href: target }] : []
+  })
   const { announcement } = content
 
   useEffect(() => { setOpen(null); menu.current?.close() }, [pathname])

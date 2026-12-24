@@ -5,14 +5,14 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Price } from '@/components/ui/bits'
-import { fa, SIZE_RUN } from '@/lib/catalog'
+import { fa } from '@/lib/catalog'
 import { useMySize } from '@/lib/shopper'
 
 export type ShowcaseShoe = {
   slug: string; name: string; department: string; price: number | string; was?: number | string | null
   sizes: string[]; views: { color: string; hex: string; image: string }[]
 }
-type Props = { title: string; description: string; shoes: ShowcaseShoe[]; departments: { slug: string; name: string }[] }
+type Props = { title: string; description: string; shoes: ShowcaseShoe[]; departments: { slug: string; name: string; sizes: string[] }[]; sizes: string[] }
 
 const DWELL = 5200
 
@@ -23,14 +23,8 @@ function wallTone(hex: string) {
 }
 
 /** A studio wall and a size ruler. Whatever size is under the marker, only shoes in stock in it walk on. */
-export default function Showcase({ title, description, shoes, departments }: Props) {
+export default function Showcase({ title, description, shoes, departments, sizes }: Props) {
   const { size: mine, set: remember } = useMySize()
-  const has = (size: string, slug: string | null) => shoes.some((shoe) => (!slug || shoe.department === slug) && shoe.sizes.includes(size))
-  const busiest = useMemo(() => SIZE_RUN.reduce((best, size) => {
-    const count = (value: string) => shoes.filter((shoe) => shoe.sizes.includes(value)).length
-    return count(size) > count(best) ? size : best
-  }), [shoes])
-
   const [department, setDepartment] = useState<string | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
   const [index, setIndex] = useState(0)
@@ -40,9 +34,14 @@ export default function Showcase({ title, description, shoes, departments }: Pro
   const [resting, setResting] = useState(false)
   const swipe = useRef<number | null>(null)
 
-  const wanted = chosen ?? mine ?? busiest
-  const size = has(wanted, department) ? wanted : SIZE_RUN.find((item) => has(item, department)) ?? wanted
-  const line = shoes.filter((shoe) => (!department || shoe.department === department) && shoe.sizes.includes(size))
+  const place = departments.find((item) => item.slug === department)
+  // A department without sizes (bags, socks) simply shows everything it has.
+  const run = place ? place.sizes : sizes
+  const here = useMemo(() => shoes.filter((shoe) => !department || shoe.department === department), [shoes, department])
+  const count = (value: string) => here.filter((shoe) => shoe.sizes.includes(value)).length
+  const wanted = [chosen, mine].find((value) => value && run.includes(value) && count(value))
+  const size = wanted ?? run.reduce<string | null>((best, value) => (count(value) > (best ? count(best) : 0) ? value : best), null)
+  const line = size ? here.filter((shoe) => shoe.sizes.includes(size)) : here
   const at = line.length ? index % line.length : 0
   const shoe = line[at]
   const look = shoe?.views[view] ?? shoe?.views[0]
@@ -57,7 +56,7 @@ export default function Showcase({ title, description, shoes, departments }: Pro
 
   const go = (direction: 1 | -1) => { setStep(direction); setView(0); setIndex((at + direction + line.length) % line.length) }
   const take = (direction: 1 | -1) => { setPlaying(false); go(direction) }
-  const pick = (value: string) => { setPlaying(false); setStep(Number(value) >= Number(size) ? 1 : -1); setView(0); setIndex(0); setChosen(value); remember(value) }
+  const pick = (value: string) => { setPlaying(false); setStep(run.indexOf(value) >= run.indexOf(size ?? '') ? 1 : -1); setView(0); setIndex(0); setChosen(value); remember(value) }
   const enter = (slug: string | null) => { setPlaying(false); setStep(1); setView(0); setIndex(0); setDepartment(slug) }
 
   const running = playing && !resting && line.length > 1
@@ -68,8 +67,7 @@ export default function Showcase({ title, description, shoes, departments }: Pro
   }, [running, onStage])
 
   if (!shoe || !look) return null
-  const place = departments.find((item) => item.slug === department)
-  const all = `/products?${department ? `categories=${encodeURIComponent(department)}&` : ''}sizes=${size}`
+  const all = `/products?${[department && `categories=${encodeURIComponent(department)}`, size && `sizes=${encodeURIComponent(size)}`].filter(Boolean).join('&')}`
 
   return (
     <section aria-label={title} className="showcase relative overflow-hidden" style={{ '--tone': wallTone(look.hex), '--from': step } as React.CSSProperties}>
@@ -84,7 +82,7 @@ export default function Showcase({ title, description, shoes, departments }: Pro
           <h1 className="sign text-[46px] leading-none sm:text-7xl xl:text-[88px]">{title.split(/(?<=،)\s+/).map((part) => <span key={part} className="block">{part} </span>)}</h1>
           <p className="mt-4 max-w-sm leading-8 max-sm:hidden">{description}</p>
           {departments.length > 1 && (
-            <div role="group" aria-label="زنانه یا مردانه" className="mt-5 flex flex-wrap gap-x-6 text-[17px] sm:mt-7">
+            <div role="group" aria-label="دسته" className="mt-5 flex flex-wrap gap-x-6 text-[17px] sm:mt-7">
               {[{ slug: null, name: 'همه' }, ...departments].map((item) => (
                 <button key={item.name} type="button" aria-pressed={department === item.slug} onClick={() => enter(item.slug)}
                   className={`relative min-h-11 after:absolute after:inset-x-0 after:bottom-1.5 after:h-[2px] after:origin-right after:bg-ink after:transition-transform after:duration-300 ${department === item.slug ? 'font-bold' : 'after:scale-x-0 hover:after:scale-x-100'}`}>{item.name}</button>
@@ -98,7 +96,7 @@ export default function Showcase({ title, description, shoes, departments }: Pro
           onPointerEnter={(event) => { if (event.pointerType === 'mouse') setResting(true) }} onPointerLeave={() => { setResting(false); swipe.current = null }}
           onPointerDown={(event) => { swipe.current = event.clientX }}
           onPointerUp={(event) => { const moved = event.clientX - (swipe.current ?? event.clientX); swipe.current = null; if (Math.abs(moved) > 45) take(moved < 0 ? 1 : -1) }}>
-          <span key={size} aria-hidden="true" className="numeral sign absolute inset-x-0 top-1/2 text-center">{fa(size)}</span>
+          {size && <span key={size} aria-hidden="true" className="numeral sign absolute inset-x-0 top-1/2 text-center">{fa(size)}</span>}
           {[{ key: stage.before, image: oldImage, motion: recolour ? 'fade-off' : 'walk-off' }, { key: stage.now, image: look.image, motion: recolour ? 'fade-on' : 'walk-on' }]
             .filter((item) => item.image)
             .map((item) => <Image key={item.key} src={item.image} alt={item.key === stage.now ? shoe.name : ''} fill priority draggable={false} sizes="(min-width: 1024px) 760px, 100vw" className={`${item.motion} on-wall pointer-events-none object-contain`} />)}
@@ -117,11 +115,11 @@ export default function Showcase({ title, description, shoes, departments }: Pro
 
       <div className="relative border-t border-ink bg-white">
         <div className="shop">
-          <fieldset className="relative grid grid-cols-11">
+          {run.length > 0 && <fieldset className="ruler no-bar relative" style={{ '--sizes': run.length } as React.CSSProperties}>
             <legend className="sr-only">شمارهٔ پا</legend>
-            <span aria-hidden="true" className="absolute inset-y-0 start-0 w-[calc(100%/11)] bg-oxblood transition-transform duration-500 ease-[cubic-bezier(.3,1.25,.5,1)]" style={{ transform: `translateX(${-100 * SIZE_RUN.indexOf(size)}%)` }} />
-            {SIZE_RUN.map((item) => {
-              const stocked = has(item, department)
+            {size && <span aria-hidden="true" className="absolute inset-y-0 start-0 w-[calc(100%/var(--sizes))] bg-oxblood transition-transform duration-500 ease-[cubic-bezier(.3,1.25,.5,1)]" style={{ transform: `translateX(${-100 * run.indexOf(size ?? '')}%)` }} />}
+            {run.map((item) => {
+              const stocked = count(item) > 0
               return (
                 <label key={item} onPointerEnter={(event) => { if (event.buttons === 1 && stocked && item !== size) pick(item) }}
                   className={`ruler-tick relative block pb-3 pt-6 text-center text-[17px] font-bold tabular-nums transition-colors duration-300 sm:pb-4 sm:text-2xl ${item === size ? 'text-white' : stocked ? 'cursor-pointer hover:text-oxblood' : 'text-ink/35'} has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-navy`}>
@@ -129,8 +127,8 @@ export default function Showcase({ title, description, shoes, departments }: Pro
                 </label>
               )
             })}
-          </fieldset>
-          <p className="border-t border-line py-3.5"><Link href={all} className="link">همهٔ کفش‌های {place ? `${place.name} ` : ''}شمارهٔ {fa(size)}</Link></p>
+          </fieldset>}
+          <p className="border-t border-line py-3.5"><Link href={all} className="link">{size ? <>همهٔ کفش‌های {place ? `${place.name} ` : ''}شمارهٔ {fa(size)}</> : `همهٔ ${place?.name ?? 'محصولات'}`}</Link></p>
         </div>
       </div>
     </section>

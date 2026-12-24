@@ -3,8 +3,9 @@ import Link from 'next/link'
 import MySizeHint from '@/components/shop/MySizeHint'
 import ProductCard from '@/components/shop/ProductCard'
 import { Crumbs, EmptyBox } from '@/components/ui/bits'
-import { fa, SIZE_RUN, type Category } from '@/lib/catalog'
-import { apiQuery, catalogHref, PRICE_BANDS, readCatalog, SORTS, toggle, type CatalogState } from '@/lib/catalog-query'
+import { fa, sizesOf, type Category } from '@/lib/catalog'
+import { apiQuery, catalogHref, priceBands, readCatalog, SORTS, toggle, type CatalogState } from '@/lib/catalog-query'
+import { getPublishedStorefront } from '@/lib/published-storefront'
 import { getCategories, getColors, getProducts } from '@/lib/server-catalog'
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
@@ -30,24 +31,27 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 export default async function ProductsPage({ searchParams }: Props) {
   const state = readCatalog(await searchParams)
-  const [categories, colors, data] = await Promise.all([getCategories(), getColors(), getProducts(apiQuery(state))])
+  const [categories, colors, data, content] = await Promise.all([getCategories(), getColors(), getProducts(apiQuery(state)), getPublishedStorefront()])
+  // Inside a department the ruler is that department's; otherwise it is the whole shop's.
+  const chosen = categories.filter((item) => [item, ...item.children].some((entry) => state.categories.includes(entry.slug)))
+  const sizes = sizesOf(chosen.length ? chosen : categories)
   const title = heading(state, categories)
   const parent = categories.find((item) => item.children.some((child) => child.slug === state.categories[0]))
   const narrowed = Boolean(state.colors.length || state.onSale || state.minPrice || state.maxPrice || state.sizes.length)
-  const filters = <Filters state={state} categories={categories} colors={colors} />
+  const filters = <Filters state={state} categories={categories} colors={colors} bands={priceBands(content.catalog.price_steps)} />
 
   return (
     <div className="shop pt-9">
       <Crumbs items={[...(parent && state.categories.length === 1 ? [{ label: parent.name, href: `/products?categories=${parent.slug}` }] : []), { label: title }]} />
       <h1 className="sign mt-3 text-4xl sm:text-6xl">{title}</h1>
 
-      <nav aria-label="فیلتر شمارهٔ پا" className="mt-6 grid grid-cols-11 border-t-2 border-ink bg-well">
-        {SIZE_RUN.map((size) => {
+      {sizes.length > 0 && <nav aria-label="فیلتر شمارهٔ پا" className="ruler no-bar mt-6 border-t-2 border-ink bg-well" style={{ '--sizes': sizes.length } as React.CSSProperties}>
+        {sizes.map((size) => {
           const on = state.sizes.includes(size)
           return <Link key={size} href={catalogHref(state, { sizes: toggle(state.sizes, size) })} scroll={false} aria-current={on || undefined} aria-label={`شمارهٔ ${fa(size)}${on ? '، انتخاب شده' : ''}`} className={`ruler-tick relative pb-2.5 pt-5 text-center text-[17px] font-bold sm:text-xl ${on ? 'bg-oxblood text-white' : 'hover:bg-ink hover:text-white'}`}>{fa(size)}</Link>
         })}
-      </nav>
-      <MySizeHint state={state} />
+      </nav>}
+      <MySizeHint state={state} sizes={sizes} />
 
       <div className="mt-6 grid gap-x-10 lg:grid-cols-[220px_1fr]">
         <aside aria-label="فیلترها">
@@ -86,7 +90,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   )
 }
 
-function Filters({ state, categories, colors }: { state: CatalogState; categories: Category[]; colors: { name: string; hex_code: string }[] }) {
+function Filters({ state, categories, colors, bands }: { state: CatalogState; categories: Category[]; colors: { name: string; hex_code: string }[]; bands: ReturnType<typeof priceBands> }) {
   const isOn = (slug: string) => state.categories.length === 1 && state.categories[0] === slug
   return (
     <div className="space-y-7">
@@ -113,7 +117,7 @@ function Filters({ state, categories, colors }: { state: CatalogState; categorie
       <div>
         <h2 className="font-bold">قیمت</h2>
         <ul className="mt-1.5">
-          {PRICE_BANDS.map((band) => {
+          {bands.map((band) => {
             const on = state.minPrice === band.minPrice && state.maxPrice === band.maxPrice
             return <li key={band.label}><Link href={catalogHref(state, on ? { minPrice: undefined, maxPrice: undefined } : { minPrice: band.minPrice, maxPrice: band.maxPrice })} scroll={false} aria-current={on || undefined} className={`block py-1 ${on ? 'font-bold text-oxblood' : 'hover:underline'}`}>{band.label}</Link></li>
           })}

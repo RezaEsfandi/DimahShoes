@@ -7,7 +7,7 @@ import ProductCard from '@/components/shop/ProductCard'
 import Showcase, { type ShowcaseShoe } from '@/components/shop/Showcase'
 import SizeRuler from '@/components/shop/SizeRuler'
 import { Stars } from '@/components/ui/bits'
-import { mediaUrl, SIZE_RUN, type ProductCardData } from '@/lib/catalog'
+import { liveHref, mediaUrl, sizesOf, type ProductCardData } from '@/lib/catalog'
 import { getPublishedStorefront } from '@/lib/published-storefront'
 import { getApprovedReviews, getCategories, getFeatured, getProducts } from '@/lib/server-catalog'
 
@@ -32,27 +32,31 @@ export default async function HomePage() {
     getPublishedStorefront(), getCategories(), getFeatured(), getProducts('page_size=48&in_stock=true'), getApprovedReviews(),
   ])
   const { home } = content
+  const sizes = sizesOf(categories)
+  // Buttons that point at a deleted category disappear; a banner about nothing else goes with them.
+  const link = (href: string) => (categories.length ? liveHref(href, categories) : href)
+  const [primary, secondary, best, seasonal, story] = [home.hero.primary_href, home.hero.secondary_href, home.best_sellers.href, home.seasonal.cta_href, home.story.cta_href].map(link)
   const shoes = home.hero.live
     ? [...new Map([...featured, ...(stocked?.results ?? [])].map((product) => [product.slug, product])).values()].map(forShowcase)
-      .filter((shoe) => shoe.views.length && shoe.sizes.some((size) => SIZE_RUN.includes(size)))
+      .filter((shoe) => shoe.views.length)
     : []
   // Departments take turns, so the opening line-up is never all of one kind.
   const turn = new Map(shoes.map((shoe) => [shoe, shoes.filter((other) => other.department === shoe.department).indexOf(shoe)]))
   const rank = (slug: string) => categories.findIndex((item) => item.slug === slug)
   shoes.sort((a, b) => turn.get(a)! - turn.get(b)! || rank(a.department) - rank(b.department))
-  const departments = categories.filter((item) => shoes.some((shoe) => shoe.department === item.slug)).map(({ slug, name }) => ({ slug, name }))
+  const departments = categories.filter((item) => shoes.some((shoe) => shoe.department === item.slug)).map(({ slug, name, sizes: run }) => ({ slug, name, sizes: run }))
 
   return (
     <>
-      {home.hero.enabled && (shoes.length ? <Showcase title={home.hero.title} description={home.hero.description} shoes={shoes} departments={departments} /> : (
+      {home.hero.enabled && (shoes.length ? <Showcase title={home.hero.title} description={home.hero.description} shoes={shoes} departments={departments} sizes={sizes} /> : (
         <section className="bg-well">
           <div className="shop grid lg:grid-cols-[1fr_1.35fr] lg:items-end">
             <div className="pb-6 pt-14 lg:pb-20 lg:pt-24">
               <h1 className="sign text-[52px] leading-none sm:text-7xl xl:text-[92px]">{home.hero.title}</h1>
               <p className="mt-5 max-w-md text-[17px] leading-8">{home.hero.description}</p>
               <p className="mt-6 flex flex-wrap gap-x-7 gap-y-2 text-[17px]">
-                {home.hero.primary_label && <Link href={home.hero.primary_href} className="link">{home.hero.primary_label}</Link>}
-                {home.hero.secondary_label && <Link href={home.hero.secondary_href} className="link">{home.hero.secondary_label}</Link>}
+                {home.hero.primary_label && primary && <Link href={primary} className="link">{home.hero.primary_label}</Link>}
+                {home.hero.secondary_label && secondary && <Link href={secondary} className="link">{home.hero.secondary_label}</Link>}
               </p>
             </div>
             {home.hero.image && <Image src={mediaUrl(home.hero.image)} alt="" width={1800} height={760} priority sizes="(min-width: 1024px) 60vw, 100vw" className="w-full object-contain object-bottom" />}
@@ -73,27 +77,27 @@ export default async function HomePage() {
         <section className="shop pt-24" aria-labelledby="counter">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
             <div><h2 id="counter" className="sign text-3xl sm:text-5xl">{home.best_sellers.title}</h2>{home.best_sellers.subtitle && <p className="mt-1 text-ink-soft">{home.best_sellers.subtitle}</p>}</div>
-            <Link href={home.best_sellers.href} className="link">{home.best_sellers.link_label}</Link>
+            <Link href={best ?? '/products'} className="link">{home.best_sellers.link_label}</Link>
           </div>
           <div className="mt-7 grid grid-cols-2 gap-x-3 gap-y-9 sm:gap-x-5 lg:grid-cols-4">{featured.slice(0, 8).map((product) => <ProductCard key={product.id} product={product} />)}</div>
         </section>
       )}
 
-      {home.seasonal.enabled && (
+      {home.seasonal.enabled && seasonal !== null && (
         <section className="mt-24 overflow-hidden bg-oxblood text-white">
           <div className="shop grid items-end gap-x-10 lg:grid-cols-[1fr_1.5fr]">
             <div className="pt-14 lg:pb-16 lg:pt-20">
               {home.seasonal.eyebrow && <p>{home.seasonal.eyebrow}</p>}
               <h2 className="sign text-4xl sm:text-6xl">{home.seasonal.title}</h2>
               <p className="mt-4 max-w-md leading-8 text-white/90">{home.seasonal.description}</p>
-              {home.seasonal.cta_label && <Link href={home.seasonal.cta_href} className="btn mt-7 bg-brass text-ink hover:bg-white">{home.seasonal.cta_label}</Link>}
+              {home.seasonal.cta_label && <Link href={seasonal} className="btn mt-7 bg-brass text-ink hover:bg-white">{home.seasonal.cta_label}</Link>}
             </div>
             {home.seasonal.image && <Image src={mediaUrl(home.seasonal.image)} alt="" width={1600} height={900} sizes="(min-width: 1024px) 60vw, 100vw" className="-mb-2 -mt-16 w-full sm:-mt-24 lg:mt-0" />}
           </div>
         </section>
       )}
 
-      <section id="size" className="shop scroll-mt-6 pt-24"><FootSizer /></section>
+      {sizes.length > 0 && <section id="size" className="shop scroll-mt-6 pt-24"><FootSizer /></section>}
 
       {home.story.enabled && (
         <section className="shop grid items-center gap-8 pt-24 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
@@ -102,7 +106,7 @@ export default async function HomePage() {
             {home.story.eyebrow && <p>{home.story.eyebrow}</p>}
             <h2 className="sign text-3xl sm:text-5xl">{home.story.title}</h2>
             <p className="mt-4 max-w-prose whitespace-pre-line text-[16px] leading-9">{home.story.description}</p>
-            {home.story.cta_label && <Link href={home.story.cta_href} className="link mt-5 inline-block">{home.story.cta_label}</Link>}
+            {home.story.cta_label && story && <Link href={story} className="link mt-5 inline-block">{home.story.cta_label}</Link>}
           </div>
         </section>
       )}

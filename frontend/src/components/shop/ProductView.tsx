@@ -126,7 +126,7 @@ export default function ProductView({ product, rating }: { product: ProductDetai
                 : <p>شمارهٔ {fa(wanted)} این مدل در هیچ رنگی نمانده است.</p>)}
               {product.specifications['قالب'] && <p className="text-ink-soft">قالب: {product.specifications['قالب']}</p>}
             </div>
-            <details className="group mt-3"><summary className="link inline-block text-sm">شماره‌ام را نمی‌دانم</summary><div className="mt-4 rounded-box border border-line bg-white p-4"><FootSizer compact /></div></details>
+            <details className="group mt-3"><summary className="link inline-block text-sm">شماره‌ام را نمی‌دانم</summary><div className="mt-4 rounded-box border border-line bg-white p-4"><FootSizer compact sizes={sizes.map((item) => item.name)} /></div></details>
           </fieldset>
         )}
 

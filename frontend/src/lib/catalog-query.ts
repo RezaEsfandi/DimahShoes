@@ -8,11 +8,16 @@ type Params = Record<string, string | string[] | undefined>
 
 export const SORTS = [['newest', 'تازه‌ترین'], ['cheap', 'ارزان‌ترین'], ['dear', 'گران‌ترین'], ['popular', 'پرفروش‌ترین']] as const
 const ORDERING: Record<string, string> = { newest: '-created_at', cheap: 'min_price', dear: '-min_price', popular: '-sales_count' }
-export const PRICE_BANDS = [
-  { label: 'تا ۲٫۵ میلیون تومان', maxPrice: 2_500_000 },
-  { label: '۲٫۵ تا ۴ میلیون', minPrice: 2_500_000, maxPrice: 4_000_000 },
-  { label: 'بالای ۴ میلیون', minPrice: 4_000_000 },
-]
+/** Turns the amounts kept in the panel into "up to, between, over" filters. */
+export function priceBands(steps: { amount: number }[]): { label: string; minPrice?: number; maxPrice?: number }[] {
+  const marks = [...new Set(steps.map((step) => step.amount))].filter((amount) => amount > 0).sort((a, b) => a - b)
+  const name = (amount: number) => (amount >= 1_000_000 ? `${(amount / 1_000_000).toLocaleString('fa-IR', { maximumFractionDigits: 2 })} میلیون` : `${(amount / 1000).toLocaleString('fa-IR')} هزار`)
+  return marks.length ? [
+    { label: `تا ${name(marks[0])} تومان`, maxPrice: marks[0] },
+    ...marks.slice(1).map((amount, index) => ({ label: `${name(marks[index])} تا ${name(amount)}`, minPrice: marks[index], maxPrice: amount })),
+    { label: `بالای ${name(marks[marks.length - 1])}`, minPrice: marks[marks.length - 1] },
+  ] : []
+}
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? ''
 const list = (value: string | string[] | undefined) => one(value).split(',').map((item) => item.trim()).filter(Boolean).slice(0, 20)
