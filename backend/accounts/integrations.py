@@ -27,6 +27,7 @@ SMS_FIELDS = {
     'ghasedak': (('template', 'param', 'sender'), ('api_key',), ('api_key', 'template')),
     'custom': (('url',), ('api_key',), ('url', 'api_key')),
 }
+MAX_OWNERS = 5
 PAYMENT_PROVIDERS = {'demo', 'zarinpal'}
 # Offered beside the main gateway. Keys go only to these hosts, and customers are only sent to them.
 INSTALLMENTS = {
@@ -127,6 +128,12 @@ def _text(data, key, limit=200):
     return value.strip()
 
 
+def owner_mobiles(value):
+    """The numbers told about new orders, kept as one comma-separated line."""
+    digits = str(value or '').translate(str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'))
+    return list(dict.fromkeys(part for part in re.split(r'[\s,،;]+', digits) if part))
+
+
 def save_sms(data):
     provider = data.get('provider')
     if provider not in SMS_FIELDS or (provider == 'console' and not settings.DEBUG):
@@ -148,10 +155,13 @@ def save_sms(data):
         url = urlsplit(config['url'])
         if url.scheme != 'https' or not url.hostname or '.' not in url.hostname or url.username or re.fullmatch(r'[\d.:]+', url.hostname):
             raise ValidationError({'url': 'نشانی باید با https شروع شود و دامنه داشته باشد.'})
-    owner = _text(data, 'owner_mobile', 20)
-    if owner and not re.fullmatch(r'09\d{9}', owner, re.ASCII):
-        raise ValidationError({'owner_mobile': 'موبایل را مثل 09123456789 بنویسید.'})
-    _store('sms', {'provider': provider, 'owner_mobile': owner, 'customer_news': data.get('customer_news') is not False, **config}, secrets)
+    owners = owner_mobiles(_text(data, 'owner_mobile'))
+    for mobile in owners:
+        if not re.fullmatch(r'09\d{9}', mobile, re.ASCII):
+            raise ValidationError({'owner_mobile': f'«{mobile[:20]}» درست نیست. موبایل را مثل 09123456789 بنویسید.'})
+    if len(owners) > MAX_OWNERS:
+        raise ValidationError({'owner_mobile': f'بیشتر از {MAX_OWNERS} شماره نمی‌شود.'})
+    _store('sms', {'provider': provider, 'owner_mobile': ','.join(owners), 'customer_news': data.get('customer_news') is not False, **config}, secrets)
 
 
 def save_payment(data):

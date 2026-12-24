@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { admin, api, signInCustomer, signInRealStaff, store, watchErrors } from './helpers'
 
 // These run against the real local shop: python scripts/dev.py
@@ -230,6 +231,15 @@ test('connections ask for the password and report what is running', async ({ pag
   await sms.getByLabel('رمز ورود شما به پنل').fill('wrong')
   await sms.getByRole('button', { name: 'ذخیره' }).click()
   await expect(sms.getByRole('status')).toHaveText('رمز عبور درست نیست.')
+  // Nothing is saved here: a wrong number in the list is refused by name.
+  await sms.getByRole('button', { name: 'افزودن شماره' }).click()
+  await sms.getByLabel('موبایل ۱ برای خبر سفارش').fill('09120000001')
+  await sms.getByLabel('موبایل ۲ برای خبر سفارش').fill('0912')
+  await sms.getByLabel('رمز ورود شما به پنل').fill((JSON.parse(readFileSync('.local/demo-access.json', 'utf8')) as { password: string }).password)
+  await sms.getByRole('button', { name: 'ذخیره' }).click()
+  await expect(sms.getByRole('status')).toContainText('«0912» درست نیست')
+  await sms.getByRole('button', { name: 'حذف موبایل ۲' }).click()
+  await expect(sms.getByLabel('موبایل ۲ برای خبر سفارش')).toHaveCount(0)
   await sms.getByLabel('موبایل برای آزمایش').fill('09120000000')
   await sms.getByRole('button', { name: 'فرستادن کد آزمایشی' }).click()
   await expect(sms.getByRole('status').last()).toContainText('پیامکی فرستاده نشد')

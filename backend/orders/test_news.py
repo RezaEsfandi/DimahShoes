@@ -4,6 +4,7 @@ import requests
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
 from accounts.integrations import save_sms, sms_config
@@ -44,6 +45,18 @@ class OrderNewsTests(TestCase):
         self.assertEqual((owner, buyer), ('09120000009', '09121111111'))
         self.assertIn('سفارش تازه DM-7', first)
         self.assertIn('DM-7 پرداخت شد', second)
+
+    def test_several_people_can_be_told_about_an_order(self):
+        save_sms({**SMS, 'owner_mobile': '۰۹۱۲۰۰۰۰۰۰۹، 09120000008,,09120000009', 'customer_news': False})
+        self.assertEqual(sms_config()['owner_mobile'], '09120000009,09120000008')
+        announce_payment(self.order)
+        self.assertEqual([mobile for mobile, _ in self.sent()], ['09120000008', '09120000009'])
+        for bad in ('09120000009,123', ','.join(f'0912000000{n}' for n in range(6))):
+            with self.assertRaises(ValidationError):
+                save_sms({**SMS, 'owner_mobile': bad})
+        save_sms({**SMS, 'owner_mobile': '', 'customer_news': False})
+        announce_payment(self.order)
+        self.assertEqual(self.sent(), [])
 
     def test_code_saved_first_goes_out_once_with_the_shipping_news(self):
         self.move('processing')

@@ -95,20 +95,25 @@ function Payment({ state, onSaved }: { state: State; onSaved: (state: State) => 
 function Sms({ state, onSaved }: { state: State; onSaved: (state: State) => void }) {
   const { sms } = state
   const [provider, setProvider] = useState(sms.provider in SMS ? sms.provider : 'kavenegar')
-  const [values, setValues] = useState<Record<string, string>>({ username: sms.username, template: sms.template, param: sms.param, sender: sms.sender, url: sms.url, owner_mobile: sms.owner_mobile, api_key: '' })
+  const [values, setValues] = useState<Record<string, string>>({ username: sms.username, template: sms.template, param: sms.param, sender: sms.sender, url: sms.url, api_key: '' })
   const set = (key: string) => (event: React.ChangeEvent<HTMLInputElement>) => setValues({ ...values, [key]: event.target.value })
   const [news, setNews] = useState(sms.customer_news)
+  const [owners, setOwners] = useState(sms.owner_mobile ? sms.owner_mobile.split(',') : [''])
   const chosen = SMS[provider]
   const stored = provider === sms.provider
-  return <Card title="پیامک و کد ورود" section="sms" ready={sms.ready} test={sms.provider === 'console'} state={state} onSaved={next => { setValues(current => ({ ...current, api_key: '' })); onSaved(next) }}
-    values={{ provider, customer_news: news, owner_mobile: values.owner_mobile, ...Object.fromEntries(chosen.boxes.map(box => [box.key, values[box.key]])) }} testLabel="فرستادن کد آزمایشی"
+  return <Card title="پیامک و کد ورود" section="sms" ready={sms.ready} test={sms.provider === 'console'} state={state} onSaved={next => { setValues(current => ({ ...current, api_key: '' })); setOwners(next.sms.owner_mobile ? next.sms.owner_mobile.split(',') : ['']); onSaved(next) }}
+    values={{ provider, customer_news: news, owner_mobile: owners.join(','), ...Object.fromEntries(chosen.boxes.map(box => [box.key, values[box.key]])) }} testLabel="فرستادن کد آزمایشی"
     testBody={<label className="block text-sm">موبایل برای آزمایش<input name="mobile" required inputMode="tel" dir="ltr" placeholder="09123456789" className={field} /></label>}>
     <label className="block">سرویس پیامک<select aria-label="سرویس پیامک" value={provider} onChange={e => { setProvider(e.target.value); setValues({ ...values, api_key: '', template: '', param: '', sender: '', username: '' }) }} className={field}>{Object.entries(SMS).filter(([key]) => key !== 'console' || state.test_mode_available).map(([key, item]) => <option key={key} value={key}>{item.name}</option>)}</select></label>
     {chosen.template && <p className="rounded-lg bg-gray-50 p-3 text-sm">اول در <a href={chosen.site} target="_blank" rel="noreferrer" className="text-primary-700 underline">پنل {chosen.name}</a> الگویی با این متن بسازید و منتظر تأییدش بمانید: <b dir="auto">{chosen.template}</b></p>}
     {chosen.boxes.map(box => <label key={box.key} className="block">{box.label}{box.optional && <span className="text-sm text-gray-500"> (اختیاری)</span>}
       <input dir="ltr" type={box.key === 'api_key' ? 'password' : 'text'} autoComplete="off" spellCheck={false} value={values[box.key]} onChange={set(box.key)} required={!box.optional && !(box.key === 'api_key' && stored && sms.api_key_hint)} placeholder={box.key === 'api_key' && stored && sms.api_key_hint ? `${sms.api_key_hint}   (ذخیره شده)` : ''} className={field} />
       {box.help && <span className="text-sm text-gray-500">{box.help}</span>}</label>)}
-    <label className="block">موبایل شما برای خبر سفارش تازه <span className="text-sm text-gray-500">(اختیاری)</span><input dir="ltr" inputMode="tel" value={values.owner_mobile} onChange={set('owner_mobile')} placeholder="09123456789" className={field} /></label>
+    <fieldset><legend>چه کسانی از سفارش تازه با پیامک خبردار شوند؟ <span className="text-sm text-gray-500">(اختیاری، تا ۵ شماره)</span></legend>
+      {owners.map((mobile, index) => <div key={index} className="flex items-center gap-2"><input dir="ltr" inputMode="tel" maxLength={20} aria-label={`موبایل ${(index + 1).toLocaleString('fa')} برای خبر سفارش`} value={mobile} onChange={e => setOwners(owners.map((old, at) => at === index ? e.target.value : old))} placeholder="09123456789" className={field} />
+        {owners.length > 1 && <button type="button" aria-label={`حذف موبایل ${(index + 1).toLocaleString('fa')}`} onClick={() => setOwners(owners.filter((_, at) => at !== index))} className="mt-1 shrink-0 rounded-lg px-3 py-2.5 text-sm text-red-700 hover:bg-red-50">حذف</button>}</div>)}
+      {owners.length < 5 && <button type="button" onClick={() => setOwners([...owners, ''])} className="mt-2 text-sm font-semibold text-primary-700 underline">افزودن شماره</button>}
+    </fieldset>
     <label className="flex gap-2"><input type="checkbox" checked={news} onChange={e => setNews(e.target.checked)} className="mt-1.5 self-start" /><span>پیامک خودکار به مشتری<span className="block text-sm text-gray-500">بعد از پرداخت، و موقع ارسال همراه کد رهگیری. هزینهٔ هر پیامک از پنل پیامک شما کم می‌شود.</span></span></label>
   </Card>
 }

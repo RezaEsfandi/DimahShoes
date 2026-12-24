@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import requests
 
-from .integrations import sms_config
+from .integrations import MAX_OWNERS, owner_mobiles, sms_config
 
 logger = logging.getLogger(__name__)
 TIMEOUT = 10
@@ -154,10 +154,10 @@ def order_news(order):
 
 
 def announce_payment(order):
-    """Tells the owner and the buyer. The buyer is looking at a waiting page, so a slow provider is not waited for."""
-    config, messages = sms_config(), []
-    if config.get('owner_mobile'):
-        messages.append((config['owner_mobile'], f'سفارش تازه {order.order_number}\n{order.items.count()} قلم، {int(order.total):,} تومان'))
+    """Tells the shop's people and the buyer. The buyer is looking at a waiting page, so a slow provider is not waited for."""
+    config = sms_config()
+    news = f'سفارش تازه {order.order_number}\n{order.items.count()} قلم، {int(order.total):,} تومان'
+    messages = [(mobile, news) for mobile in owner_mobiles(config.get('owner_mobile'))[:MAX_OWNERS]]
     if config['customer_news']:
         messages.append((order.user.mobile or order.shipping_mobile, order_news(order)))
     threads = [threading.Thread(target=_quietly, args=(deliver_text, mobile, text, config)) for mobile, text in messages]
