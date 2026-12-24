@@ -9,6 +9,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
 from .models import Order, OrderItem, Cart, CartItem, Coupon, ShippingMethod
 from products.models import Product, ProductVariant
+from accounts.utils import announce_shipping
 from .services import cancel_pending_order
 from .serializers import (
     OrderListSerializer, OrderDetailSerializer,
@@ -540,10 +541,25 @@ class AdminOrderViewSet(mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
 
         return Response(data)
 
+    def update(self, request, *args, **kwargs):
+        before = self.get_object()
+        response = super().update(request, *args, **kwargs)
+        order = Order.objects.get(pk=before.pk)
+        # The parcel may leave before its code is known; the customer gets the code once it is.
+        if order.status == 'shipped' and order.tracking_code and order.tracking_code != before.tracking_code:
+            response.data['customer_notified'] = announce_shipping(order)
+        return response
+
     @action(detail=True, methods=['patch'])
-    @transaction.atomic
     def update_status(self, request, pk=None):
-        """Update order status"""
+        response = self._change_status(request)
+        # Sent after the change is saved, so a slow provider holds no lock and a failed change sends nothing.
+        if response.status_code == 200 and request.data.get('status') == 'shipped':
+            response.data['customer_notified'] = announce_shipping(self.get_object())
+        return response
+
+    @transaction.atomic
+    def _change_status(self, request):
         order = self.get_object()
         order = Order.objects.select_for_update().get(pk=order.pk)
         new_status = request.data.get('status')
@@ -578,18 +594,14 @@ class AdminOrderViewSet(mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
         else:
             order.save(update_fields=['status', 'updated_at'])
         
-        serializer = self.get_serializer(order)
-        return Response(serializer.data)
+        return Response(dict(self.get_serializer(order).data))
 
     @action(detail=True, methods=['post'])
     def notify_customer(self, request, pk=None):
         from accounts.integrations import sms_config
-        from accounts.utils import send_sms
+        from accounts.utils import order_news, send_sms
         order = self.get_object()
-        news = {'pending': 'منتظر پرداخت است', 'paid': 'پرداخت شد', 'processing': 'در حال آماده‌سازی است', 'shipped': 'ارسال شد',
-                'delivered': 'تحویل داده شد', 'cancelled': 'لغو شد', 'refunded': 'لغو و مبلغش برگردانده شد'}.get(order.status, 'به‌روز شد')
-        message = f'سفارش {order.order_number} {news}.'
-        if not send_sms(order.shipping_mobile, message):
+        if not send_sms(order.shipping_mobile, order_news(order)):
             return Response({'error': 'SMS service is unavailable.'}, status=503)
         return Response({'success': True, 'simulated': sms_config()['provider'] == 'console'})
 

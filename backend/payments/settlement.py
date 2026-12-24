@@ -9,7 +9,7 @@ from django.utils import timezone
 from rest_framework.response import Response
 
 from accounts.integrations import INSTALLMENTS, installment_config, payment_config
-from accounts.utils import send_order_notification_to_owner
+from accounts.utils import announce_payment
 from orders.models import Order
 from products.models import Product, ProductVariant
 from .installments import Refused, provider
@@ -119,9 +119,9 @@ def settle(payment, returned=None):
 
     payment.order = order
     try:
-        send_order_notification_to_owner(order)
+        announce_payment(order)
     except Exception as error:
-        logger.error('Failed to notify the owner about order %s: %s', order.pk, type(error).__name__)
+        logger.error('Failed to announce the payment of order %s: %s', order.pk, type(error).__name__)
     return paid(payment)
 
 

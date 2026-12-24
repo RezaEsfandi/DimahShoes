@@ -3,14 +3,14 @@ import { STOREFRONT_ORIGIN, apiClient } from '../utils/api'
 
 type State = {
   test_mode_available: boolean
-  sms: Record<'provider' | 'owner_mobile' | 'api_key_hint' | 'username' | 'template' | 'param' | 'sender' | 'url', string> & { ready: boolean }
+  sms: Record<'provider' | 'owner_mobile' | 'api_key_hint' | 'username' | 'template' | 'param' | 'sender' | 'url', string> & { ready: boolean; customer_news: boolean }
   payment: { provider: string; sandbox: boolean; ready: boolean; merchant_id_hint: string }
   installments: Service[]
 }
 type Service = { slug: string; name: string; enabled: boolean; complete: boolean; ready: boolean; base_url: string; default_url: string; client_id: string; username: string; note: string; min_amount: number; max_amount: number; client_secret_hint: string; password_hint: string }
 type Box = { key: string; label: string; help?: string; optional?: boolean }
 
-const line: Box = { key: 'sender', label: 'شمارهٔ خط ارسال', help: 'برای پیامک سفارش‌ها. کد ورود بدون آن هم می‌رود.', optional: true }
+const line: Box = { key: 'sender', label: 'شمارهٔ خط ارسال', help: 'برای پیامک سفارش‌ها به شما و مشتری. کد ورود بدون آن هم می‌رود.', optional: true }
 const SMS: Record<string, { name: string; site?: string; boxes: Box[]; template?: string }> = {
   kavenegar: { name: 'کاوه‌نگار', site: 'https://panel.kavenegar.com', template: 'کد ورود شما: \u2066%token\u2069', boxes: [
     { key: 'api_key', label: 'کلید API' }, { key: 'template', label: 'نام الگوی اعتبارسنجی', help: 'بدون الگو، کد با پیامک معمولی می‌رود و به بعضی شماره‌ها نمی‌رسد.', optional: true }, line] },
@@ -97,10 +97,11 @@ function Sms({ state, onSaved }: { state: State; onSaved: (state: State) => void
   const [provider, setProvider] = useState(sms.provider in SMS ? sms.provider : 'kavenegar')
   const [values, setValues] = useState<Record<string, string>>({ username: sms.username, template: sms.template, param: sms.param, sender: sms.sender, url: sms.url, owner_mobile: sms.owner_mobile, api_key: '' })
   const set = (key: string) => (event: React.ChangeEvent<HTMLInputElement>) => setValues({ ...values, [key]: event.target.value })
+  const [news, setNews] = useState(sms.customer_news)
   const chosen = SMS[provider]
   const stored = provider === sms.provider
   return <Card title="پیامک و کد ورود" section="sms" ready={sms.ready} test={sms.provider === 'console'} state={state} onSaved={next => { setValues(current => ({ ...current, api_key: '' })); onSaved(next) }}
-    values={{ provider, owner_mobile: values.owner_mobile, ...Object.fromEntries(chosen.boxes.map(box => [box.key, values[box.key]])) }} testLabel="فرستادن کد آزمایشی"
+    values={{ provider, customer_news: news, owner_mobile: values.owner_mobile, ...Object.fromEntries(chosen.boxes.map(box => [box.key, values[box.key]])) }} testLabel="فرستادن کد آزمایشی"
     testBody={<label className="block text-sm">موبایل برای آزمایش<input name="mobile" required inputMode="tel" dir="ltr" placeholder="09123456789" className={field} /></label>}>
     <label className="block">سرویس پیامک<select aria-label="سرویس پیامک" value={provider} onChange={e => { setProvider(e.target.value); setValues({ ...values, api_key: '', template: '', param: '', sender: '', username: '' }) }} className={field}>{Object.entries(SMS).filter(([key]) => key !== 'console' || state.test_mode_available).map(([key, item]) => <option key={key} value={key}>{item.name}</option>)}</select></label>
     {chosen.template && <p className="rounded-lg bg-gray-50 p-3 text-sm">اول در <a href={chosen.site} target="_blank" rel="noreferrer" className="text-primary-700 underline">پنل {chosen.name}</a> الگویی با این متن بسازید و منتظر تأییدش بمانید: <b dir="auto">{chosen.template}</b></p>}
@@ -108,6 +109,7 @@ function Sms({ state, onSaved }: { state: State; onSaved: (state: State) => void
       <input dir="ltr" type={box.key === 'api_key' ? 'password' : 'text'} autoComplete="off" spellCheck={false} value={values[box.key]} onChange={set(box.key)} required={!box.optional && !(box.key === 'api_key' && stored && sms.api_key_hint)} placeholder={box.key === 'api_key' && stored && sms.api_key_hint ? `${sms.api_key_hint}   (ذخیره شده)` : ''} className={field} />
       {box.help && <span className="text-sm text-gray-500">{box.help}</span>}</label>)}
     <label className="block">موبایل شما برای خبر سفارش تازه <span className="text-sm text-gray-500">(اختیاری)</span><input dir="ltr" inputMode="tel" value={values.owner_mobile} onChange={set('owner_mobile')} placeholder="09123456789" className={field} /></label>
+    <label className="flex gap-2"><input type="checkbox" checked={news} onChange={e => setNews(e.target.checked)} className="mt-1.5 self-start" /><span>پیامک خودکار به مشتری<span className="block text-sm text-gray-500">بعد از پرداخت، و موقع ارسال همراه کد رهگیری. هزینهٔ هر پیامک از پنل پیامک شما کم می‌شود.</span></span></label>
   </Card>
 }
 

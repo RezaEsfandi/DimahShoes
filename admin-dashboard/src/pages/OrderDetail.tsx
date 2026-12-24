@@ -89,6 +89,7 @@ const statusLabels = {
   cancelled: 'لغو شده',
 }
 
+const smsNote = (result?: string) => ({ sent: 'پیامکش برای مشتری رفت.', simulated: 'پیامک مشتری در حالت آزمایشی ساخته شد و واقعاً نرفت.', failed: 'پیامک مشتری نرفت؛ تنظیمات پیامک را بررسی کنید.' } as Record<string, string>)[result ?? ''] ?? ''
 const gatewayNames: Record<string, string> = { zarinpal: 'زرین‌پال', demo: 'درگاه آزمایشی', snapppay: 'اسنپ‌پی', digipay: 'دیجی‌پی', torobpay: 'ترب‌پی' }
 const paymentLabels = {
   cancelled: 'لغو شده',
@@ -108,6 +109,7 @@ const OrderDetail: React.FC = () => {
   const [error, setError] = useState<string | null>(null)
   const [trackingCode, setTrackingCode] = useState('')
   const [notes, setNotes] = useState('')
+  const [saved, setSaved] = useState('')
   const nextStatus: Record<string, string> = { pending: 'cancelled', paid: 'processing', processing: 'shipped', shipped: 'delivered' }
 
   useEffect(() => {
@@ -135,9 +137,10 @@ const OrderDetail: React.FC = () => {
     if (!order) return
     if (editedStatus === 'cancelled' && !confirm('سفارش پرداخت‌نشده لغو و موجودی رزروشده آزاد شود؟')) return
     try {
-      await apiUtils.orders.updateStatus(order.id, editedStatus)
+      const { customer_notified } = await apiUtils.orders.updateStatus(order.id, editedStatus)
       await fetchOrderDetails()
       setIsEditing(false)
+      setSaved(`وضعیت ذخیره شد. ${smsNote(customer_notified)}`)
     } catch (err) {
       setError('خطا در به‌روز‌رسانی وضعیت سفارش')
       console.error('Error updating status:', err)
@@ -525,7 +528,9 @@ const OrderDetail: React.FC = () => {
       </div>
 
       {/* Actions */}
-      <form className="dashboard-card mb-6 flex flex-wrap items-end gap-3" onSubmit={async e => { e.preventDefault(); try { await apiUtils.orders.update(order.id, { tracking_code: trackingCode }); setOrder({ ...order, tracking_code: trackingCode }); alert('کد رهگیری ذخیره شد') } catch { setError('ذخیره کد رهگیری انجام نشد') } }}><label className="space-y-2"><span className="block font-bold">کد رهگیری ارسال</span><input aria-label="کد رهگیری ارسال" value={trackingCode} onChange={e => setTrackingCode(e.target.value)} className="rounded-lg border p-2" /></label><button className="btn-primary">ذخیره کد رهگیری</button></form>
+      <form className="dashboard-card mb-6 flex flex-wrap items-end gap-3" onSubmit={async e => { e.preventDefault(); try { const { customer_notified } = await apiUtils.orders.update(order.id, { tracking_code: trackingCode }) as { customer_notified?: string }; setOrder({ ...order, tracking_code: trackingCode }); setSaved(`کد رهگیری ذخیره شد. ${smsNote(customer_notified)}`) } catch { setError('ذخیره کد رهگیری انجام نشد') } }}><label className="space-y-2"><span className="block font-bold">کد رهگیری ارسال</span><input aria-label="کد رهگیری ارسال" value={trackingCode} onChange={e => setTrackingCode(e.target.value)} className="rounded-lg border p-2" /></label><button className="btn-primary">ذخیره کد رهگیری</button>
+        <p className="w-full text-sm text-gray-600">اول کد را ذخیره کنید، بعد وضعیت را «ارسال شده» کنید تا مشتری هر دو را در یک پیامک بگیرد. اگر سفارش قبلاً ارسال شده، با ذخیرهٔ کد پیامکش می‌رود.</p></form>
+      {saved && <p role="status" className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-lg bg-gray-900 px-5 py-3 text-white shadow-lg print:hidden">{saved}<button type="button" aria-label="بستن پیام" onClick={() => setSaved('')}><X className="h-4 w-4" /></button></p>}
       <div className="flex gap-3">
         <button onClick={() => window.print()} className="btn-primary flex items-center gap-2">
           <Printer className="w-4 h-4" />

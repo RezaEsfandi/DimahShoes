@@ -132,6 +132,16 @@ test('a customer is refused once, pays in installments the second time, and staf
   await signInRealStaff(staff)
   await staff.goto(`${admin}/orders/${page.url().split('/').pop()}`)
   await expect(staff.getByText(/با اسنپ‌پی، کد پیگیری/)).toBeVisible()
+  // The code is saved first, so the customer hears of the parcel and its code in one message.
+  await staff.getByLabel('کد رهگیری ارسال').fill('900100200')
+  await staff.getByRole('button', { name: 'ذخیره کد رهگیری' }).click()
+  await expect(staff.getByRole('status')).toHaveText('کد رهگیری ذخیره شد.')
+  for (const [next, note] of [['processing', 'وضعیت ذخیره شد.'], ['shipped', /پیامک مشتری در حالت آزمایشی/]] as const) {
+    await staff.getByRole('button', { name: 'ویرایش' }).click()
+    await staff.getByRole('combobox').selectOption(next)
+    await staff.getByRole('button', { name: 'ذخیره', exact: true }).click()
+    await expect(staff.getByRole('status')).toHaveText(note)
+  }
   await staff.close()
   expect((await request.get(`${api}/payments/methods/?amount=100`)).status()).toBe(401)
 })

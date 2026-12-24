@@ -1,5 +1,6 @@
 """Outgoing SMS. Providers follow their published APIs; failures come back as a Persian reason."""
 import logging
+import threading
 from datetime import datetime, timezone
 
 import requests
@@ -104,9 +105,9 @@ def deliver_code(mobile, code):
         deliver_text(mobile, text)
 
 
-def deliver_text(mobile, text):
+def deliver_text(mobile, text, config=None):
     """Order news. Needs a sending line in the providers that separate it from codes."""
-    config = sms_config()
+    config = config or sms_config()
     if not config['ready']:
         raise SmsError('سرویس پیامک هنوز تنظیم نشده است.')
     provider, sender = config['provider'], config.get('sender')
@@ -127,9 +128,9 @@ def deliver_text(mobile, text):
         _custom(config, mobile, text)
 
 
-def _quietly(send, mobile, value):
+def _quietly(send, mobile, value, *config):
     try:
-        send(mobile, value)
+        send(mobile, value, *config)
         return True
     except SmsError as error:
         logger.error('SMS to %s failed: %s', f'{mobile[:4]}***{mobile[-2:]}', error)
@@ -144,8 +145,33 @@ def send_sms(mobile, message):
     return _quietly(deliver_text, mobile, message)
 
 
-def send_order_notification_to_owner(order):
-    owner = sms_config().get('owner_mobile')
-    if not owner:
-        return False
-    return send_sms(owner, f'سفارش تازه {order.order_number}\n{order.items.count()} قلم، {int(order.total):,} تومان')
+def order_news(order):
+    """What the customer is told about where the order is now."""
+    news = {'pending': 'منتظر پرداخت است.', 'paid': 'پرداخت شد و آماده‌اش می‌کنیم.', 'processing': 'در حال آماده‌سازی است.', 'shipped': 'ارسال شد.',
+            'delivered': 'تحویل داده شد.', 'cancelled': 'لغو شد.', 'refunded': 'لغو و مبلغش برگردانده شد.'}.get(order.status, 'به‌روز شد.')
+    code = f'\nکد رهگیری: {order.tracking_code}' if order.status == 'shipped' and order.tracking_code else ''
+    return f'دیماه\nسفارش {order.order_number} {news}{code}'
+
+
+def announce_payment(order):
+    """Tells the owner and the buyer. The buyer is looking at a waiting page, so a slow provider is not waited for."""
+    config, messages = sms_config(), []
+    if config.get('owner_mobile'):
+        messages.append((config['owner_mobile'], f'سفارش تازه {order.order_number}\n{order.items.count()} قلم، {int(order.total):,} تومان'))
+    if config['customer_news']:
+        messages.append((order.user.mobile or order.shipping_mobile, order_news(order)))
+    threads = [threading.Thread(target=_quietly, args=(deliver_text, mobile, text, config)) for mobile, text in messages]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(3)
+
+
+def announce_shipping(order):
+    """sent, simulated, failed, or off."""
+    config = sms_config()
+    if not config['customer_news']:
+        return 'off'
+    if not send_sms(order.shipping_mobile, order_news(order)):
+        return 'failed'
+    return 'simulated' if config['provider'] == 'console' else 'sent'

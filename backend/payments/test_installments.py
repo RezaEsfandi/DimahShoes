@@ -65,7 +65,7 @@ class InstallmentTests(TestCase):
             save_installment(slug, KEYS)
         self.client = APIClient()
         self.client.force_authenticate(self.user)
-        notify = patch('payments.settlement.send_order_notification_to_owner')
+        notify = patch('payments.settlement.announce_payment')
         notify.start()
         self.addCleanup(notify.stop)
 

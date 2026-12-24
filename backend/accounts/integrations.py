@@ -72,7 +72,8 @@ def sms_config():
     config = _load('sms') or _sms_from_environment()
     provider = config.get('provider')
     known = provider in SMS_FIELDS and (provider != 'console' or settings.DEBUG)
-    return {**config, 'ready': known and all(config.get(key) for key in SMS_FIELDS[provider][2])}
+    return {**config, 'customer_news': config.get('customer_news') is not False,
+            'ready': known and all(config.get(key) for key in SMS_FIELDS[provider][2])}
 
 
 def payment_config():
@@ -110,7 +111,7 @@ def describe():
     sms, payment = sms_config(), payment_config()
     return {
         'test_mode_available': settings.DEBUG,
-        'sms': {'provider': sms.get('provider', ''), 'owner_mobile': sms.get('owner_mobile', ''), 'ready': sms['ready'],
+        'sms': {'provider': sms.get('provider', ''), 'owner_mobile': sms.get('owner_mobile', ''), 'ready': sms['ready'], 'customer_news': sms['customer_news'],
                 'api_key_hint': _hint(sms.get('api_key', '')),
                 **{key: str(sms.get(key) or '') for key in ('username', 'template', 'param', 'sender', 'url')}},
         'payment': {'provider': payment['provider'], 'sandbox': bool(payment.get('sandbox')), 'ready': payment['ready'],
@@ -150,7 +151,7 @@ def save_sms(data):
     owner = _text(data, 'owner_mobile', 20)
     if owner and not re.fullmatch(r'09\d{9}', owner, re.ASCII):
         raise ValidationError({'owner_mobile': 'موبایل را مثل 09123456789 بنویسید.'})
-    _store('sms', {'provider': provider, 'owner_mobile': owner, **config}, secrets)
+    _store('sms', {'provider': provider, 'owner_mobile': owner, 'customer_news': data.get('customer_news') is not False, **config}, secrets)
 
 
 def save_payment(data):
