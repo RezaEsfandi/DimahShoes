@@ -158,6 +158,82 @@ test('a category made in the panel appears in the shop, can be hidden, moved and
   } finally {
     await shop.close()
     await page.getByRole('button', { name: `حذف دسته ${name}` }).click()
+    await page.getByRole('button', { name: 'حذف برای همیشه' }).click()
     await expect(page.getByText(name)).toHaveCount(0)
   }
+})
+
+test('a whole department, its sizes and its shoe are run from the panel', async ({ browser, page }) => {
+  test.setTimeout(120_000)
+  const name = `بچگانه ${Date.now() % 100000}`
+  const shoeName = `کتانی ${name}`
+  await signInRealStaff(page)
+  await page.goto(`${admin}/categories`)
+  await page.getByRole('button', { name: 'دستهٔ اصلی تازه' }).click()
+  await page.getByRole('textbox', { name: 'نام دسته', exact: true }).fill(name)
+  await page.getByLabel('از شمارهٔ').fill('۳۱')
+  await page.getByLabel('تا شمارهٔ').fill('۳۳')
+  await page.getByRole('button', { name: 'همین بازه' }).click()
+  await expect(page.getByRole('button', { name: 'شمارهٔ ۳۳', pressed: true })).toBeVisible()
+  await page.getByRole('button', { name: 'ساختن دسته' }).click()
+  await expect(page.getByRole('button', { name: 'شمارهٔ ۳۱، ۳۲، ۳۳' })).toBeVisible()
+
+  // One click lists every size of the department for the new shoe.
+  page.on('dialog', (dialog) => dialog.accept())
+  await page.goto(`${admin}/products/add`)
+  await page.getByPlaceholder('نام محصول را وارد کنید').fill(shoeName)
+  await page.locator('select').filter({ has: page.locator('optgroup') }).selectOption({ label: `خود «${name}»، بدون زیردسته` })
+  await page.getByPlaceholder('توضیحات کامل محصول را وارد کنید').fill('برای آزمایش')
+  await page.getByPlaceholder('مثال: 100000').fill('900000')
+  await page.getByRole('button', { name: `افزودن همهٔ شماره‌های ${name}` }).click()
+  await expect(page.getByLabel('سایز تنوع 3')).toBeVisible()
+  const created = page.waitForResponse((response) => response.url().includes('/admin/products/') && response.request().method() === 'POST')
+  await page.getByRole('button', { name: 'ذخیره محصول' }).click()
+  expect((await created).status()).toBe(201)
+
+  const shop = await browser.newPage()
+  try {
+    const sizes = shop.getByRole('navigation', { name: 'فیلتر شمارهٔ پا' }).getByRole('link')
+    await expect(async () => {
+      await shop.goto(store)
+      await shop.getByRole('navigation', { name: 'دسته‌ها' }).getByRole('link', { name }).click({ timeout: 1000 })
+      await expect(sizes).toHaveText(['۳۱', '۳۲', '۳۳'], { timeout: 2000 })
+    }).toPass({ timeout: 40_000 })
+    await expect(shop.getByRole('link', { name: shoeName })).toBeVisible()
+
+    await page.goto(`${admin}/categories`)
+    await page.getByRole('button', { name: 'شمارهٔ ۳۱، ۳۲، ۳۳' }).click()
+    await page.getByRole('button', { name: 'شمارهٔ ۳۱', exact: true }).click()
+    await page.getByRole('button', { name: 'ذخیره تغییرات' }).click()
+    await expect(page.getByRole('button', { name: 'شمارهٔ ۳۲، ۳۳' })).toBeVisible()
+    await expect(async () => { await shop.reload(); await expect(sizes).toHaveText(['۳۲', '۳۳'], { timeout: 1000 }) }).toPass({ timeout: 40_000 })
+  } finally {
+    await page.goto(`${admin}/categories`)
+    await page.getByRole('button', { name: `حذف دسته ${name}` }).click()
+    await expect(page.getByRole('button', { name: 'حذف برای همیشه' })).toBeDisabled()
+    await page.getByText('با دسته حذف شوند').click()
+    await page.getByRole('button', { name: 'حذف برای همیشه' }).click()
+    await expect(page.getByText(name)).toHaveCount(0)
+  }
+  await expect(async () => {
+    await shop.goto(store)
+    await expect(shop.getByText(name)).toHaveCount(0, { timeout: 500 })
+    await expect(shop.getByRole('radio', { name: 'شمارهٔ ۳۲' })).toHaveCount(0, { timeout: 500 })
+  }).toPass({ timeout: 40_000 })
+  await shop.close()
+})
+
+test('connections ask for the password and report what is running', async ({ page }) => {
+  await signInRealStaff(page)
+  await page.goto(`${admin}/connections`)
+  const sms = page.getByRole('region', { name: 'پیامک و کد ورود' })
+  await sms.getByLabel('رمز ورود شما به پنل').fill('wrong')
+  await sms.getByRole('button', { name: 'ذخیره' }).click()
+  await expect(sms.getByRole('status')).toHaveText('رمز عبور درست نیست.')
+  await sms.getByLabel('موبایل برای آزمایش').fill('09120000000')
+  await sms.getByRole('button', { name: 'فرستادن کد آزمایشی' }).click()
+  await expect(sms.getByRole('status').last()).toContainText('پیامکی فرستاده نشد')
+  const payment = page.getByRole('region', { name: 'درگاه پرداخت' })
+  await payment.getByRole('button', { name: 'بررسی اتصال' }).click()
+  await expect(payment.getByRole('status')).toContainText('به بانک وصل نمی‌شود')
 })

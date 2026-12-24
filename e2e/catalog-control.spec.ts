@@ -60,6 +60,7 @@ test('categories edit ancestry, slug and ordering across all pages', async ({ pa
       await route.fulfill({ json: { count: 2, next: second ? null : '/api/v1/admin/categories/?page=2', results: second ? [child] : [parent] } })
     }
   })
+  await page.route('**/api/v1/sizes/**', route => route.fulfill({ json: { count: 0, results: [] } }))
   await page.goto(`${admin}/categories`)
   await page.getByRole('button', { name: 'ویرایش دسته Child' }).click()
   await page.getByText('نشانی و ترتیب').click()
@@ -97,7 +98,6 @@ test('product editor sends business and search fields while retaining the varian
   await page.getByLabel('عنوان سئو').fill('Search title')
   await page.getByLabel('توضیحات سئو').fill('Search description')
   await page.getByLabel('توضیح کوتاه').fill('New short')
-  await page.getByLabel('برای چه کسی').selectOption('women')
   await expect(page.getByLabel('رنگ تنوع 1')).toBeDisabled()
   await expect(page.getByLabel('سایز تنوع 1')).toBeDisabled()
   await page.getByRole('button', { name: 'به‌روزرسانی محصول', exact: true }).click()
@@ -105,7 +105,6 @@ test('product editor sends business and search fields while retaining the varian
   expect(saved).toContain('Search description')
   expect(saved).toContain('New short')
   expect(saved).toContain('"id":99')
-  expect(saved).toMatch(/name="gender"\r\n\r\nwomen/)
   await expect(page).toHaveURL(`${admin}/products/8`)
 })
 
