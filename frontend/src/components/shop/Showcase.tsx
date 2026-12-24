@@ -9,7 +9,7 @@ import { fa } from '@/lib/catalog'
 import { useMySize } from '@/lib/shopper'
 
 export type ShowcaseShoe = {
-  slug: string; name: string; department: string; price: number | string; was?: number | string | null
+  id: number; slug: string; name: string; department: string; price: number | string; was?: number | string | null
   sizes: string[]; views: { color: string; hex: string; image: string }[]
 }
 type Props = { title: string; description: string; shoes: ShowcaseShoe[]; departments: { slug: string; name: string; sizes: string[] }[]; sizes: string[] }
@@ -79,8 +79,8 @@ export default function Showcase({ title, description, shoes, departments, sizes
       </svg>
       <div className="shop relative grid lg:min-h-[min(640px,calc(100svh-190px))] lg:grid-cols-[minmax(340px,5fr)_8fr]">
         <div className="relative z-10 flex flex-col pt-9 sm:pt-12 lg:py-12">
-          <h1 className="sign text-[46px] leading-none sm:text-7xl xl:text-[88px]">{title.split(/(?<=،)\s+/).map((part) => <span key={part} className="block">{part} </span>)}</h1>
-          <p className="mt-4 max-w-sm leading-8 max-sm:hidden">{description}</p>
+          <h1 data-edit="home.hero.title" className="sign text-[46px] leading-none sm:text-7xl xl:text-[88px]">{title.split(/(?<=،)\s+/).map((part) => <span key={part} className="block">{part} </span>)}</h1>
+          <p data-edit="home.hero.description" className="mt-4 max-w-sm leading-8 max-sm:hidden">{description}</p>
           {departments.length > 1 && (
             <div role="group" aria-label="دسته" className="mt-5 flex flex-wrap gap-x-6 text-[17px] sm:mt-7">
               {[{ slug: null, name: 'همه' }, ...departments].map((item) => (
@@ -92,7 +92,7 @@ export default function Showcase({ title, description, shoes, departments, sizes
           <div className="mt-auto hidden pt-8 lg:block"><Details shoe={shoe} view={view} setView={(value) => { setPlaying(false); setView(value) }} live={!playing} /></div>
         </div>
 
-        <div className="relative min-h-[300px] touch-pan-y select-none sm:min-h-[440px]"
+        <div data-manage={`products/edit/${shoe.id}`} className="relative min-h-[300px] touch-pan-y select-none sm:min-h-[440px]"
           onPointerEnter={(event) => { if (event.pointerType === 'mouse') setResting(true) }} onPointerLeave={() => { setResting(false); swipe.current = null }}
           onPointerDown={(event) => { swipe.current = event.clientX }}
           onPointerUp={(event) => { const moved = event.clientX - (swipe.current ?? event.clientX); swipe.current = null; if (Math.abs(moved) > 45) take(moved < 0 ? 1 : -1) }}>
@@ -137,7 +137,7 @@ export default function Showcase({ title, description, shoes, departments, sizes
 
 function Details({ shoe, view, setView, live }: { shoe: ShowcaseShoe; view: number; setView: (value: number) => void; live: boolean }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 lg:block" aria-live={live ? 'polite' : 'off'}>
+    <div data-manage={`products/edit/${shoe.id}`} className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 lg:block" aria-live={live ? 'polite' : 'off'}>
       <div><p className="sign text-3xl"><Link href={`/products/${shoe.slug}`} className="hover:underline">{shoe.name}</Link></p><p className="mt-1"><Price value={shoe.price} was={shoe.was} /></p></div>
       <div className="flex items-center gap-5 lg:mt-5">
         <Link href={`/products/${shoe.slug}`} className="btn-main">دیدن این کفش</Link>

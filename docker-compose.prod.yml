@@ -162,6 +162,8 @@ services:
     restart: unless-stopped
     environment:
       INTERNAL_API_URL: http://backend:8000/api/v1
+      # The only site allowed to open the shop's editing preview in a frame.
+      ADMIN_ORIGIN: ${ADMIN_ORIGIN:-https://${ADMIN_DOMAIN:-localhost}}
     depends_on:
       backend:
         condition: service_healthy

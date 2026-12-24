@@ -43,6 +43,21 @@ test('pages carry a nonce policy and framing protection', async ({ request }) =>
   expect(first['x-powered-by']).toBeUndefined()
 })
 
+test('only the panel may frame the shop, and only its editing copy', async ({ page, request }) => {
+  const ancestors = async (path: string) => { const response = await request.get(store + path); return [/frame-ancestors ([^;]*)/.exec(response.headers()['content-security-policy'])?.[1], response.headers()['x-frame-options']] }
+  expect(await ancestors('/preview')).toEqual([admin, undefined])
+  for (const path of ['/', '/checkout', '/auth/login', '/products']) expect((await ancestors(path)).includes(admin), path).toBe(false)
+  // Opened on its own, the copy shows nothing to edit and takes no messages.
+  await page.goto(`${store}/preview`)
+  await expect(page.getByText('فقط داخل پنل مدیریت باز می‌شود')).toBeVisible()
+  await page.evaluate(() => window.postMessage({ type: 'content', content: { version: 1, brand: { name: 'HACKED' } } }, '*'))
+  await expect(page.getByText('HACKED')).toHaveCount(0)
+  await page.route('https://evil.example/', (route) => route.fulfill({ contentType: 'text/html', body: `<iframe src="${store}/preview"></iframe>` }))
+  await page.goto('https://evil.example/')
+  await page.waitForTimeout(1500)
+  expect(page.frames().slice(1).every((frame) => !frame.url().startsWith(store))).toBe(true)
+})
+
 test('staff sign in, stay signed in after a reload, and store no token', async ({ page }) => {
   const email = await signInRealStaff(page)
   await page.reload()

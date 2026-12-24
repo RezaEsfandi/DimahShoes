@@ -17,7 +17,7 @@ export default function ProductCard({ product, priority = false }: { product: Pr
   const second = own.find((image) => image.id !== first?.id)
   const dots = product.colors.filter((item) => product.images.some((image) => image.color === item.id))
   return (
-    <article className="group relative flex flex-col">
+    <article data-manage={`products/edit/${product.id}`} className="group relative flex flex-col">
       <div className="relative aspect-square overflow-hidden bg-well">
         {first && <Image key={first.id} src={mediaUrl(first.image)} alt="" fill priority={priority} sizes="(min-width: 1024px) 320px, 46vw" className={`fade-on object-contain mix-blend-multiply transition-[opacity,transform] duration-500 ${second ? '[@media(hover:hover)]:group-hover:-translate-x-[12%] [@media(hover:hover)]:group-hover:opacity-0' : ''}`} />}
         {second && <Image key={second.id} src={mediaUrl(second.image)} alt="" fill sizes="(min-width: 1024px) 320px, 46vw" className="translate-x-[12%] object-contain opacity-0 mix-blend-multiply transition-[opacity,transform] duration-500 [@media(hover:hover)]:group-hover:translate-x-0 [@media(hover:hover)]:group-hover:opacity-100" />}

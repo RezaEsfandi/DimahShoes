@@ -5,7 +5,6 @@ import {
   Package, 
   ShoppingBag, 
   Users, 
-  Settings, 
   LogOut,
   Menu,
   X,
@@ -17,6 +16,7 @@ import {
   FileText,
   BarChart3,
   Gift,
+  PencilRuler,
   PlugZap,
   Truck
 } from 'lucide-react'
@@ -83,7 +83,7 @@ const menuItems = [
   },
   { label: 'روش‌های ارسال', icon: Truck, path: '/settings' },
   { label: 'پیامک و درگاه پرداخت', icon: PlugZap, path: '/connections' },
-  { label: 'محتوای سایت و ظاهر', icon: Settings, path: '/site-content' },
+  { label: 'ویرایش سایت', icon: PencilRuler, path: '/site-content' },
 ]
 
 const AdminLayout: React.FC = () => {

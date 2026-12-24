@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { adminOrigin } from '@/lib/admin-origin'
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1'])
 
@@ -26,7 +27,8 @@ export function proxy(request: NextRequest) {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    // Only the panel may frame the shop, and only its editing copy, where nothing can be bought or submitted.
+    `frame-ancestors ${(request.nextUrl.pathname === '/preview' && adminOrigin()) || "'none'"}`,
     ...(secure ? ['upgrade-insecure-requests'] : []),
   ].join('; ')
 

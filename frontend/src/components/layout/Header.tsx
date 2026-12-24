@@ -22,9 +22,9 @@ export default function Header({ categories }: { categories: Category[] }) {
   const menu = useRef<HTMLDialogElement>(null)
   const bar = useRef<HTMLElement>(null)
   const departments = content.navigation_auto_categories ? categories : []
-  const extra = content.navigation.flatMap((item) => {
+  const extra = content.navigation.flatMap((item, index) => {
     const target = item.enabled && item.href !== '/products' ? (categories.length ? liveHref(item.href, categories) : item.href) : null
-    return target ? [{ ...item, href: target }] : []
+    return target ? [{ ...item, href: target, edit: `navigation.${index}.label` }] : []
   })
   const { announcement } = content
 
@@ -46,7 +46,7 @@ export default function Header({ categories }: { categories: Category[] }) {
   return (
     <>
       {announcement.enabled && announcement.text && (
-        <p className="bg-ink px-4 py-1.5 text-center text-[13px] text-white">
+        <p data-edit="announcement.text" className="bg-ink px-4 py-1.5 text-center text-[13px] text-white">
           {announcement.href ? <Link href={announcement.href} className="hover:underline">{announcement.text}</Link> : announcement.text}
         </p>
       )}
@@ -56,17 +56,17 @@ export default function Header({ categories }: { categories: Category[] }) {
             <button type="button" onClick={() => menu.current?.showModal()} aria-label="فهرست" className="-ms-2 grid h-11 w-11 place-items-center lg:hidden"><Menu className="h-6 w-6" /></button>
             <nav aria-label="دسته‌ها" className="no-bar -ms-3 hidden h-[76px] min-w-0 items-center overflow-x-auto whitespace-nowrap lg:flex">
               {departments.map((department) => department.children.length ? (
-                <button key={department.id} type="button" aria-expanded={open === department.slug} onClick={() => unfold(open === department.slug ? null : department.slug)}
+                <button key={department.id} type="button" data-manage="categories" aria-expanded={open === department.slug} onClick={() => unfold(open === department.slug ? null : department.slug)}
                   onPointerEnter={(event) => { if (event.pointerType === 'mouse' && open && open !== department.slug) unfold(department.slug) }}
                   className={`relative h-full px-3 text-base font-bold after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:origin-right after:bg-oxblood after:transition-transform after:duration-300 ${open === department.slug ? 'text-oxblood' : 'after:scale-x-0 hover:after:scale-x-100'}`}>{department.name}</button>
               ) : <Link key={department.id} href={href(department.slug)} className="px-3 text-base font-bold hover:text-oxblood">{department.name}</Link>)}
-              {extra.map((item) => <Link key={item.href + item.label} href={item.href} className={`px-3 text-[15px] ${item.accent ? 'font-bold text-anar' : ''} hover:underline`}>{item.label}</Link>)}
+              {extra.map((item) => <Link key={item.href + item.label} href={item.href} data-edit={item.edit} className={`px-3 text-[15px] ${item.accent ? 'font-bold text-anar' : ''} hover:underline`}>{item.label}</Link>)}
             </nav>
           </div>
 
           <Link href="/" className="flex h-full items-center px-1" aria-label={`${content.brand.name}، صفحهٔ اول`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- owner-supplied logo of unknown size */}
-            {content.brand.logo ? <img src={content.brand.logo} alt={content.brand.logo_alt} className="h-9 w-auto sm:h-11" /> : <span className="font-sign text-[40px] font-bold leading-none text-oxblood sm:text-[52px]">{content.brand.name}</span>}
+            {content.brand.logo ? <img src={content.brand.logo} alt={content.brand.logo_alt} data-edit="brand.logo" className="h-9 w-auto sm:h-11" /> : <span data-edit="brand.name" className="font-sign text-[40px] font-bold leading-none text-oxblood sm:text-[52px]">{content.brand.name}</span>}
           </Link>
 
           <div className="flex min-w-0 items-center justify-end">

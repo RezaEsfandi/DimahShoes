@@ -2,14 +2,16 @@
 import axios, { AxiosInstance } from 'axios'
 import { API_URL, authUtils } from './auth'
 
+/** Where the shop itself lives; the content editor frames it. */
+export const STOREFRONT_ORIGIN: string = (() => {
+  const api = new URL(API_URL)
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(api.hostname)
+  return new URL((import.meta as any).env?.VITE_STOREFRONT_URL || (local ? `${api.protocol}//${api.hostname}:3300` : window.location.origin)).origin
+})()
+
 export function storefrontAssetUrl(value: string): string {
   if (value.startsWith('/media/')) return new URL(value, API_URL).href
-  if (value.startsWith('/images/') || value === '/placeholder-product.svg') {
-    const apiOrigin = new URL(API_URL)
-    const local = ['localhost', '127.0.0.1', '[::1]'].includes(apiOrigin.hostname)
-    const origin = (import.meta as any).env?.VITE_STOREFRONT_URL || (local ? `${apiOrigin.protocol}//${apiOrigin.hostname}:3300` : window.location.origin)
-    return new URL(value, origin).href
-  }
+  if (value.startsWith('/images/') || value === '/placeholder-product.svg') return new URL(value, STOREFRONT_ORIGIN).href
   return value
 }
 

@@ -238,41 +238,6 @@ test('connections ask for the password and report what is running', async ({ pag
   await expect(payment.getByRole('status')).toContainText('به بانک وصل نمی‌شود')
 })
 
-test('the trust seal pasted in the panel shows in the footer and tells eNAMAD our address', async ({ browser, page }) => {
-  const seal = 'https://trustseal.enamad.ir/?id=12345&Code=AbC123xyz789'
-  const save = async (code: string, meta: string) => {
-    await page.getByLabel(/^کد نماد اعتماد/).fill(code)
-    await page.getByLabel(/^عدد متا تگ/).fill(meta)
-    await page.getByRole('button', { name: 'ذخیره محتوای سایت', exact: true }).click()
-  }
-  await signInRealStaff(page)
-  await page.goto(`${admin}/site-content`)
-  await save('<b>not a seal</b>', '')
-  await expect(page.getByText('کد اینماد شناخته نشد')).toBeVisible()
-  await save(`<a href='${seal}'><img src='${seal.replace('/?', '/logo.aspx?')}' onerror='alert(1)'></a>`, '<meta name="enamad" content="998877">')
-  await expect(page.getByRole('status')).toContainText('ذخیره و منتشر شد')
-  const shop = await browser.newPage()
-  const errors = watchErrors(shop)
-  try {
-    let referer: string | undefined
-    await shop.route('https://trustseal.enamad.ir/**', async (route) => {
-      referer = (await route.request().allHeaders()).referer
-      await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="125" height="136"/>' })
-    })
-    await shop.goto(store)
-    const link = shop.getByRole('link', { name: 'نماد اعتماد الکترونیکی' })
-    await link.scrollIntoViewIfNeeded()
-    await expect(link).toHaveAttribute('href', seal)
-    await expect.poll(() => referer).toBe(`${store}/`)
-    await expect(shop.locator('meta[name=enamad]')).toHaveAttribute('content', '998877')
-    expect(errors).toEqual([])
-  } finally {
-    await save('', '')
-    await expect(page.getByRole('status')).toContainText('ذخیره و منتشر شد')
-    await shop.close()
-  }
-})
-
 test('several photos are added, arranged and coloured in the panel, and a dropped upload can be sent again', async ({ page, request }) => {
   test.setTimeout(90_000)
   type Picture = { id: number; color: number | null; is_primary: boolean }

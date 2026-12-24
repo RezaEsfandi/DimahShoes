@@ -23,6 +23,7 @@ Edit only `.local/production.env` when the purchased values are available:
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_MOBILE` | Owner's email and `09xxxxxxxxx` mobile; retain the generated password privately |
 | `SMS_PROVIDER` | Optional. Staff can connect Kavenegar, SMS.ir, Melipayamak, Ghasedak or a custom service in the panel; what they save there wins over these variables |
 | `ZARINPAL_MERCHANT_ID` | Optional, also set in the panel. Keep `PAYMENT_PROVIDER=zarinpal` and `ZARINPAL_SANDBOX=False`; a live shop refuses sandbox payments. Saved keys are encrypted with `SECRET_KEY`, so changing it means entering them again |
+| `ADMIN_ORIGIN` | Optional. The one site that may open the shop's editing preview in a frame; `https://<ADMIN_DOMAIN>` unless set |
 | `SITE_OWNER_MOBILE` | Optional recipient for order notifications |
 
 The three hostnames must share one registrable domain, for example `shop.example.ir`, `api.shop.example.ir` and `admin.shop.example.ir`. Sign-in is kept in an HttpOnly, `SameSite=Strict` cookie set by the API host; browsers do not send it from an unrelated domain, so customers and staff would be signed out on every reload.
