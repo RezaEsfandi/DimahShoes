@@ -24,9 +24,10 @@ and [Python compatibility table](https://docs.djangoproject.com/en/5.2/faq/insta
 | requests | 2.31.0 | 2.34.2 | Credential/TLS handling security fixes. |
 | gunicorn | 21.2.0 | 26.2.0 | Maintained server release with request parsing security fixes. |
 | whitenoise | 6.6.0 | 6.12.0 | Django 5.2 support and autorefresh file access fix. |
+| cryptography | new | 51.0.1 | Encrypts the SMS and payment keys staff save in the panel. |
 | django-storages | 1.14.4 | 1.14.6 | Current compatible storage integration patch. |
 
-`python-decouple==3.8`, `redis==5.0.1`, and `boto3==1.34.34` remain pinned:
+`python-decouple==3.8` and `boto3==1.34.34` remain pinned (redis moved to 7.4.1 for Celery's transport):
 the review did not identify an advisory requiring a direct upgrade. This does
 not promise maintenance of every old release or future vulnerability coverage.
 The resolved transitive packages are included in the audit, rather than treating

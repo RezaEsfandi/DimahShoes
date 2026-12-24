@@ -20,6 +20,8 @@ class Category(models.Model):
     description = models.TextField(_('description'), blank=True)
     is_active = models.BooleanField(_('active'), default=True)
     order = models.IntegerField(_('order'), default=0)
+    # Set on departments (women, men...). The shop's size rulers show exactly these.
+    sizes = models.ManyToManyField('Size', blank=True, related_name='departments', verbose_name=_('sizes'))
     
     created_at = models.DateTimeField(_('created at'), auto_now_add=True)
     updated_at = models.DateTimeField(_('updated at'), auto_now=True)
@@ -95,7 +97,9 @@ class Product(models.Model):
         Category,
         on_delete=models.PROTECT,
         related_name='products',
-        verbose_name=_('category')
+        verbose_name=_('category'),
+        null=True,  # Only for shoes archived when their category was deleted; they are never public.
+        blank=True
     )
     brand = models.ForeignKey(
         Brand,
@@ -151,7 +155,7 @@ class Product(models.Model):
 
     @property
     def is_publicly_available(self):
-        if not self.is_active or (self.brand_id and not self.brand.is_active):
+        if not self.is_active or not self.category_id or (self.brand_id and not self.brand.is_active):
             return False
         category, visited = self.category, set()
         while category:

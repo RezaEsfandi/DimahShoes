@@ -7,6 +7,8 @@ from django.test import TestCase, override_settings
 from PIL import Image
 from rest_framework.test import APIClient
 
+from orders.models import Order, OrderItem
+
 from .models import Brand, Category, Color, Product, ProductImage, ProductVariant, Size
 
 
@@ -57,6 +59,48 @@ class CatalogControlTests(TestCase):
         self.assertEqual(slugs, ['shoes-2', 'shoes-3'])
         taken = self.client.post('/api/v1/admin/categories/', {'name': 'Other', 'slug': 'shoes'}, format='json')
         self.assertEqual(taken.status_code, 400)
+
+    def test_department_and_everything_in_it_can_be_removed(self):
+        men = Category.objects.create(name='Men', slug='men')
+        boots, sandals = (Category.objects.create(name=n, slug=n, parent=men) for n in ('boots', 'sandals'))
+        bought, unsold = (Product.objects.create(name=n, slug=n, category=c, base_price=1, is_featured=True) for n, c in (('dena', boots), ('kavir', sandals)))
+        variant = ProductVariant.objects.create(product=bought, sku='dena-1', price=1, stock=1)
+        order = Order.objects.create(user=self.admin, order_number='X1', subtotal=1, total=1)
+        OrderItem.objects.create(order=order, variant=variant, product_name='dena', sku='dena-1', price=1, quantity=1)
+        url = f'/api/v1/admin/categories/{men.pk}/removal/'
+        self.assertEqual(self.client.get(url).data, {'subcategories': 2, 'products': 2, 'sold': 1})
+        self.assertEqual(self.client.post(url, {}, format='json').status_code, 409)
+        self.assertEqual(self.client.post(url, {'move_to': boots.pk}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(url, {'delete_products': True}, format='json').status_code, 204)
+        self.assertFalse(Category.objects.filter(slug__in=['men', 'boots', 'sandals']).exists())
+        self.assertFalse(Product.objects.filter(pk=unsold.pk).exists())
+        bought.refresh_from_db()
+        self.assertEqual((bought.category, bought.is_active, bought.is_featured), (None, False, False))
+        self.assertEqual(order.items.get().variant, variant)
+        # Archived shoes stay readable in the panel, invisible in the shop and unsellable.
+        self.assertEqual(self.client.get(f'/api/v1/admin/products/{bought.pk}/').status_code, 200)
+        Product.objects.filter(pk=bought.pk).update(is_active=True)
+        self.assertEqual(self.client.get('/api/v1/products/dena/').status_code, 404)
+        self.assertFalse(ProductVariant.objects.get(pk=variant.pk).is_purchasable)
+
+    def test_products_can_move_out_of_a_removed_category(self):
+        old = Category.objects.create(name='Old', slug='old')
+        shoe = Product.objects.create(name='s', slug='s', category=old, base_price=1)
+        self.assertEqual(self.client.post(f'/api/v1/admin/categories/{old.pk}/removal/', {'move_to': self.category.pk}, format='json').status_code, 204)
+        shoe.refresh_from_db()
+        self.assertEqual(shoe.category, self.category)
+
+    def test_department_sizes_reach_the_shop_in_order(self):
+        made = [self.client.post('/api/v1/sizes/', {'name': name}, format='json').data for name in ('۴۲', '37', '37.5')]
+        self.assertEqual([size['name'] for size in made], ['42', '37', '37.5'])
+        child = Category.objects.create(name='Heels', slug='heels', parent=self.category)
+        saved = self.client.patch(f'/api/v1/admin/categories/{self.category.pk}/', {'sizes': [size['id'] for size in made]}, format='json')
+        self.assertEqual(saved.status_code, 200, saved.data)
+        shop = self.client.get('/api/v1/categories/').data['results'][0]
+        self.assertEqual(shop['sizes'], ['37', '37.5', '42'])
+        self.assertEqual(shop['children'][0]['sizes'], shop['sizes'])
+        self.client.patch(f"/api/v1/sizes/{made[1]['id']}/", {'is_active': False}, format='json')
+        self.assertEqual(self.client.get(f'/api/v1/categories/{self.category.slug}/').data['sizes'], ['37.5', '42'])
 
     def test_reorder_stores_siblings_and_rejects_anything_else(self):
         first, second, child = (Category.objects.create(name=n, slug=n, parent=p)

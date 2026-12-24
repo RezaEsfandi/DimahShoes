@@ -583,15 +583,15 @@ class AdminOrderViewSet(mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'])
     def notify_customer(self, request, pk=None):
-        from django.conf import settings
+        from accounts.integrations import sms_config
         from accounts.utils import send_sms
         order = self.get_object()
-        if not settings.DEBUG and settings.SMS_PROVIDER == 'console':
-            return Response({'error': 'SMS service is not configured.'}, status=503)
-        message = f'فروشگاه: سفارش {order.order_number}؛ وضعیت: {order.get_status_display()}'
+        news = {'pending': 'منتظر پرداخت است', 'paid': 'پرداخت شد', 'processing': 'در حال آماده‌سازی است', 'shipped': 'ارسال شد',
+                'delivered': 'تحویل داده شد', 'cancelled': 'لغو شد', 'refunded': 'لغو و مبلغش برگردانده شد'}.get(order.status, 'به‌روز شد')
+        message = f'سفارش {order.order_number} {news}.'
         if not send_sms(order.shipping_mobile, message):
             return Response({'error': 'SMS service is unavailable.'}, status=503)
-        return Response({'success': True, 'simulated': settings.DEBUG and settings.SMS_PROVIDER == 'console'})
+        return Response({'success': True, 'simulated': sms_config()['provider'] == 'console'})
 
 
 class CouponViewSet(viewsets.ViewSet):

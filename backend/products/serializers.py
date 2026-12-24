@@ -5,6 +5,7 @@ from .models import (
 )
 from .queries import public_products
 import json
+from django.db.models import Max
 from django.utils.text import slugify
 
 
@@ -40,17 +41,22 @@ class TaxonomyWriteMixin:
 class CategorySerializer(serializers.ModelSerializer):
     children = serializers.SerializerMethodField()
     image = serializers.SerializerMethodField()
+    sizes = serializers.SerializerMethodField()
     
     class Meta:
         model = Category
         fields = [
             'id', 'name', 'slug', 'parent', 'icon', 'image', 'description',
-            'is_active', 'order', 'children', 'created_at'
+            'is_active', 'order', 'sizes', 'children', 'created_at'
         ]
     
     def get_children(self, obj):
         children = [child for child in obj.children.all() if child.is_active]
         return CategorySerializer(children, many=True, context=self.context).data
+
+    def get_sizes(self, obj):
+        department = obj.parent if obj.parent_id else obj
+        return [size.name for size in department.sizes.all() if size.is_active]
 
     def get_image(self, obj):
         """The picture set in the panel, or a shoe from the category, so a new one never looks empty."""
@@ -93,7 +99,7 @@ class AdminCategorySerializer(TaxonomyWriteMixin, serializers.ModelSerializer):
         model = Category
         fields = [
             'id', 'name', 'slug', 'parent', 'parent_id', 'icon', 'description',
-            'is_active', 'order', 'products_count', 'created_at', 'updated_at',
+            'is_active', 'order', 'sizes', 'products_count', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
         extra_kwargs = {'slug': {'required': False}}
@@ -166,6 +172,20 @@ class AdminProductImageSerializer(ProductImageSerializer):
 
 
 class SizeSerializer(serializers.ModelSerializer):
+    order = serializers.IntegerField(required=False)
+
+    def validate_name(self, value):
+        return value.translate(str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'))
+
+    def create(self, validated_data):
+        if 'order' not in validated_data:
+            # 37, 37.5, 38: numbers find their own place; words go to the end.
+            try:
+                validated_data['order'] = round(float(validated_data['name']) * 10)
+            except (ValueError, OverflowError):
+                validated_data['order'] = (Size.objects.aggregate(last=Max('order'))['last'] or 0) + 10
+        return super().create(validated_data)
+
     class Meta:
         model = Size
         fields = ['id', 'name', 'order', 'is_active']

@@ -21,8 +21,8 @@ Edit only `.local/production.env` when the purchased values are available:
 | `ALLOWED_HOSTS` | API hostname plus `localhost,127.0.0.1`; add other intentional API hosts explicitly |
 | `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS` | Comma-separated `https://` storefront and admin origins |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_MOBILE` | Owner's email and `09xxxxxxxxx` mobile; retain the generated password privately |
-| `SMS_PROVIDER` | `kavenegar`, `ghasedak`, or `custom`, with that provider's keys/sender fields |
-| `ZARINPAL_MERCHANT_ID` | Purchased merchant ID; retain `PAYMENT_PROVIDER=zarinpal`, `ZARINPAL_SANDBOX=False` |
+| `SMS_PROVIDER` | Optional. Staff can connect Kavenegar, SMS.ir, Melipayamak, Ghasedak or a custom service in the panel; what they save there wins over these variables |
+| `ZARINPAL_MERCHANT_ID` | Optional, also set in the panel. Keep `PAYMENT_PROVIDER=zarinpal` and `ZARINPAL_SANDBOX=False`; a live shop refuses sandbox payments. Saved keys are encrypted with `SECRET_KEY`, so changing it means entering them again |
 | `SITE_OWNER_MOBILE` | Optional recipient for order notifications |
 
 The three hostnames must share one registrable domain, for example `shop.example.ir`, `api.shop.example.ir` and `admin.shop.example.ir`. Sign-in is kept in an HttpOnly, `SameSite=Strict` cookie set by the API host; browsers do not send it from an unrelated domain, so customers and staff would be signed out on every reload.

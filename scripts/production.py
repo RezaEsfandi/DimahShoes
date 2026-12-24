@@ -119,18 +119,18 @@ def validate_env(values, tls=False, require_providers=False):
         if site not in [x.rstrip('/') for x in origins]:
             errors.append(f'{key} must include the storefront origin')
     sms = values.get('SMS_PROVIDER', 'kavenegar')
-    credentials = {'kavenegar': ('KAVENEGAR_API_KEY',), 'ghasedak': ('GHASEDAK_API_KEY', 'GHASEDAK_LINE_NUMBER'),
+    credentials = {'kavenegar': ('KAVENEGAR_API_KEY',), 'ghasedak': ('GHASEDAK_API_KEY', 'GHASEDAK_TEMPLATE'),
                    'custom': ('SMS_API_URL', 'SMS_API_KEY')}
     if sms not in credentials:
         errors.append('SMS_PROVIDER must select kavenegar, ghasedak or custom')
     elif not all(values.get(key) for key in credentials[sms]):
-        (errors if require_providers else warnings).append('SMS integration pending: customer OTP delivery is unavailable')
+        (errors if require_providers else warnings).append('SMS integration pending: customer OTP delivery is unavailable until it is set here or in the panel')
     if sms == 'custom' and values.get('SMS_API_URL') and urlsplit(values['SMS_API_URL']).scheme != 'https':
         errors.append('SMS_API_URL must use HTTPS')
     if values.get('PAYMENT_PROVIDER', 'zarinpal') != 'zarinpal':
         errors.append('PAYMENT_PROVIDER must be zarinpal')
     if not values.get('ZARINPAL_MERCHANT_ID'):
-        (errors if require_providers else warnings).append('Payment integration pending: checkout payments are unavailable')
+        (errors if require_providers else warnings).append('Payment integration pending: checkout payments are unavailable until it is set here or in the panel')
     flag('ZARINPAL_SANDBOX', False)
     if tls:
         if len({values.get(key) for key in ('STORE_DOMAIN', 'API_DOMAIN', 'ADMIN_DOMAIN')}) != 3:

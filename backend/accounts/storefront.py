@@ -45,6 +45,7 @@ SCHEMA = {
         'seasonal': BANNER, 'story': BANNER,
         'testimonials': {'enabled': BOOL, 'title': SHORT, 'subtitle': TEXT},
     },
+    'catalog': {'price_steps': [{'amount': ('amount', 1_000_000_000)}]},
     'benefits': [{'title': SHORT, 'description': TEXT, 'icon': ('icon', 20), 'enabled': BOOL}],
     'pages': {
         'about': PAGE, 'privacy': PAGE, 'returns': PAGE, 'shipping': PAGE,
@@ -108,6 +109,9 @@ def _validate(value, schema, path=''):
     if kind == 'bool':
         if type(value) is not bool:
             _fail(path, 'مقدار باید فعال یا غیرفعال باشد.')
+    elif kind == 'amount':
+        if type(value) is not int or not 0 < value <= maximum:
+            _fail(path, 'مبلغ را به تومان و با عدد وارد کنید.')
     elif kind == 'version':
         if type(value) is not int or value != 1:
             _fail(path, 'فقط نسخه ۱ پشتیبانی می‌شود.')

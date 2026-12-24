@@ -242,8 +242,10 @@ CORS_ALLOW_METHODS = [
 # Use 'console' for development, 'kavenegar' or 'ghasedak' for production
 SMS_PROVIDER = config('SMS_PROVIDER', default='console' if DEBUG else 'kavenegar')
 KAVENEGAR_API_KEY = config('KAVENEGAR_API_KEY', default='')
-KAVENEGAR_SENDER = config('KAVENEGAR_SENDER', default='2000660110')
+KAVENEGAR_SENDER = config('KAVENEGAR_SENDER', default='')
+KAVENEGAR_TEMPLATE = config('KAVENEGAR_TEMPLATE', default='')  # approved template that carries %token
 GHASEDAK_API_KEY = config('GHASEDAK_API_KEY', default='')
+GHASEDAK_TEMPLATE = config('GHASEDAK_TEMPLATE', default='')
 GHASEDAK_LINE_NUMBER = config('GHASEDAK_LINE_NUMBER', default='')  # Your Ghasedak line number
 SMS_API_URL = config('SMS_API_URL', default='')
 SMS_API_KEY = config('SMS_API_KEY', default='')

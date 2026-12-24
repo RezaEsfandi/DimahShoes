@@ -19,7 +19,7 @@ from orders.models import Coupon, ShippingMethod
 from products.models import Category, Color, Product, ProductImage, ProductVariant, Size
 
 ROOT = Path(__file__).resolve().parents[2]
-RUNS = {'women': range(36, 42), 'men': range(40, 47)}
+RUNS = {'women': range(37, 43), 'men': range(40, 47)}
 VIEWS = [('side', 'نمای کناری'), ('pair', 'جفت کفش روی جعبه'), ('detail', 'جزئیات')]
 
 
@@ -49,11 +49,13 @@ class Command(BaseCommand):
         for order, (name, code) in enumerate(catalog['colors'].items()):
             colors[name] = Color.objects.filter(name=name).first() or Color.objects.create(
                 name=name, hex_code=code, order=order)
-        sizes = {number: Size.objects.get_or_create(name=str(number), defaults={'order': number})[0]
-                 for number in range(36, 47)}
+        sizes = {number: Size.objects.get_or_create(name=str(number), defaults={'order': number * 10})[0]
+                 for number in range(37, 47)}
         categories = {}
         for order, parent in enumerate(catalog['categories']):
-            top, _ = Category.objects.get_or_create(slug=parent['slug'], defaults={'name': parent['name'], 'order': order})
+            top, created = Category.objects.get_or_create(slug=parent['slug'], defaults={'name': parent['name'], 'order': order})
+            if created:
+                top.sizes.set(sizes[number] for number in RUNS[parent['slug']])
             for child_order, (slug, name, line) in enumerate(parent['children']):
                 categories[slug], created = Category.objects.get_or_create(
                     slug=slug, defaults={'name': name, 'parent': top, 'order': child_order, 'description': line})

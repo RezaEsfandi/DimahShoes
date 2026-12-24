@@ -205,3 +205,17 @@ class SiteSetting(models.Model):
 
     def __str__(self):
         return self.key
+
+
+class Integration(models.Model):
+    """One outside connection (sms, payment). Read it through accounts.integrations."""
+    name = models.CharField(max_length=20, unique=True)
+    config = models.JSONField(default=dict)
+    secrets = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'integrations'
+
+    def __str__(self):
+        return self.name

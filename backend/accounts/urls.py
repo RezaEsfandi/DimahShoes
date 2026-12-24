@@ -33,6 +33,8 @@ urlpatterns = [
     path('admin/contact-messages/<int:pk>/', views.AdminContactMessageDetailView.as_view(), name='admin-contact-message-detail'),
     path('admin/settings/', views.AdminSiteSettingListCreateView.as_view(), name='admin-settings'),
     path('admin/settings/<int:pk>/', views.AdminSiteSettingDetailView.as_view(), name='admin-setting-detail'),
+    path('admin/integrations/', views.AdminIntegrationsView.as_view(), name='admin-integrations'),
+    path('admin/integrations/<str:section>/test/', views.AdminIntegrationTestView.as_view(), name='admin-integration-test'),
     path('admin/logs/', views.AdminLogTailView.as_view(), name='admin-log-tail'),
 
     # Profile

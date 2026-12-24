@@ -1,4 +1,4 @@
-from rest_framework import viewsets, status, permissions
+from rest_framework import viewsets, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.utils import timezone
@@ -8,18 +8,22 @@ from .serializers import (
     PaymentSerializer, InitiatePaymentSerializer, VerifyPaymentSerializer
 )
 from .utils import (
-    initiate_zarinpal_payment, verify_zarinpal_payment, get_zarinpal_payment_url
+    GatewayUnavailable, get_zarinpal_payment_url, initiate_zarinpal_payment, verify_zarinpal_payment
 )
 from orders.models import Order
 from products.models import Product, ProductVariant
 from django.db.models import F
+from accounts.integrations import payment_config
 from accounts.utils import send_order_notification_to_owner
 import logging
 import secrets
+from datetime import timedelta
 from urllib.parse import urlencode, urlsplit, urlunsplit
 from django.conf import settings
 
 logger = logging.getLogger(__name__)
+# ZarinPal closes an unpaid page after about this long.
+SESSION_LIFETIME = timedelta(minutes=10)
 
 
 def get_payment_url(payment):
@@ -49,202 +53,129 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
         return Payment.objects.filter(user=self.request.user)
     
     @action(detail=False, methods=['post'])
-    @transaction.atomic
     def initiate(self, request):
-        """Initiate payment for an order"""
-        if settings.PAYMENT_PROVIDER == 'demo' and not settings.DEBUG:
-            return Response({'error': 'Demo payments are disabled in production.'}, status=503)
-        if not settings.DEBUG and (settings.PAYMENT_PROVIDER != 'zarinpal' or not settings.ZARINPAL_MERCHANT_ID):
-            return Response({'error': 'Payment service is not configured.'}, status=503)
+        """Open a payment for a pending order, or hand back the one already open."""
+        gateway = payment_config()
+        if not gateway['ready']:
+            return Response({'error': 'پرداخت اینترنتی هنوز راه نیفتاده است. سفارشتان ثبت شده و بعداً می‌توانید پرداخت کنید.'}, status=503)
         serializer = InitiatePaymentSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        
-        order_id = serializer.validated_data['order_id']
+        serializer.is_valid(raise_exception=True)
         callback_url = serializer.validated_data['callback_url']
-        
-        # Get order
-        try:
-            order = Order.objects.select_for_update().get(id=order_id, user=request.user)
-        except Order.DoesNotExist:
-            return Response(
-                {'error': 'Order not found'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-        
-        # Check if order already paid
+        order = Order.objects.filter(pk=serializer.validated_data['order_id'], user=request.user).first()
+        if order is None:
+            return Response({'error': 'Order not found'}, status=404)
         if order.status != 'pending':
-            return Response(
-                {'error': 'Order already processed'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({'error': 'این سفارش دیگر منتظر پرداخت نیست.'}, status=400)
 
-        existing_payment = order.payments.filter(status='pending').order_by('-created_at').first()
-        if existing_payment:
-            return Response({
-                'payment_id': existing_payment.id,
-                'authority': existing_payment.authority,
-                'payment_url': get_payment_url(existing_payment),
-            })
+        existing = order.payments.filter(status='pending', gateway=gateway['provider']).order_by('-created_at').first()
+        if existing and existing.gateway == 'zarinpal' and existing.created_at < timezone.now() - SESSION_LIFETIME:
+            # Its page has expired. It may still have been paid in a tab the customer closed.
+            outcome = self.settle(existing)
+            if outcome.status_code == 503:
+                return outcome
+            if outcome.status_code == 200:
+                return Response({'payment_id': existing.pk, 'authority': existing.authority,
+                                 'payment_url': f"{callback_url}?{urlencode({'Authority': existing.authority, 'Status': 'OK'})}"})
+            existing = None
+        if existing:
+            return Response({'payment_id': existing.pk, 'authority': existing.authority, 'payment_url': get_payment_url(existing)})
 
-        if settings.PAYMENT_PROVIDER == 'demo':
-            payment = Payment.objects.create(user=request.user, order=order, amount=order.total,
-                                             gateway='demo', authority=f'demo-{secrets.token_hex(24)}',
-                                             gateway_response={'callback_url': callback_url})
-            return Response({'payment_id': payment.id, 'authority': payment.authority,
-                             'payment_url': get_payment_url(payment)})
+        if gateway['provider'] == 'demo':
+            authority, details = f'demo-{secrets.token_hex(24)}', {'callback_url': callback_url}
+        else:
+            try:
+                success, authority, reason = initiate_zarinpal_payment(
+                    amount=order.total, description=f'سفارش {order.order_number}', mobile=request.user.mobile, callback_url=callback_url)
+            except GatewayUnavailable:
+                success, reason = False, 'no answer'
+            if not success:
+                logger.error('Payment for order %s could not be opened: %s', order.pk, reason)
+                return Response({'error': 'درگاه بانک جواب نداد. چند دقیقه بعد دوباره امتحان کنید.'}, status=502)
+            details = None
+        payment = Payment.objects.create(user=request.user, order=order, amount=order.total, gateway=gateway['provider'],
+                                         authority=authority, gateway_response=details)
+        return Response({'payment_id': payment.pk, 'authority': authority, 'payment_url': get_payment_url(payment)})
 
-        # Initiate payment with ZarinPal
-        success, authority, error = initiate_zarinpal_payment(
-            amount=order.total,
-            description=f"پرداخت سفارش {order.order_number}",
-            mobile=request.user.mobile,
-            callback_url=callback_url
-        )
-        
-        if not success:
-            return Response(
-                {'error': error},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
-        
-        # Create payment record
-        payment = Payment.objects.create(
-            user=request.user,
-            order=order,
-            amount=order.total,
-            gateway='zarinpal',
-            authority=authority,
-            status='pending'
-        )
-        
-        payment_url = get_zarinpal_payment_url(authority)
-        
-        return Response({
-            'payment_id': payment.id,
-            'authority': authority,
-            'payment_url': payment_url
-        })
-    
     @action(detail=False, methods=['post'])
     def verify(self, request):
-        """Verify a payment and finalize reserved inventory atomically."""
+        """The customer came back from the gateway. Only the gateway's own answer counts, never the address bar."""
         serializer = VerifyPaymentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        authority = serializer.validated_data['authority']
+        payment = Payment.objects.filter(authority=serializer.validated_data['authority'], user=request.user).first()
+        if payment is None:
+            return Response({'error': 'Payment not found'}, status=404)
+        return self.settle(payment)
 
-        try:
-            payment = Payment.objects.get(authority=authority, user=request.user)
-        except Payment.DoesNotExist:
-            return Response({'error': 'Payment not found'}, status=status.HTTP_404_NOT_FOUND)
+    @staticmethod
+    def paid(payment):
+        return Response({'success': True, 'ref_id': payment.ref_id, 'order_id': payment.order_id,
+                         'order_number': payment.order.order_number, 'amount': int(payment.amount)})
 
-        if payment.status != 'pending':
-            if payment.status == 'success':
-                return Response({
-                    'success': True,
-                    'message': 'این پرداخت قبلا انجام شده است',
-                    'ref_id': payment.ref_id,
-                    'order_id': payment.order.id,
-                    'amount': int(payment.amount),
-                })
-            return Response(
-                {'error': 'Payment already processed'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+    def settle(self, payment):
+        if payment.status == 'success':
+            return self.paid(payment)
+        if payment.gateway == 'demo':
+            if payment_config()['provider'] != 'demo' or not settings.DEBUG:
+                return Response({'error': 'Demo payments are disabled.'}, status=404)
+            if payment.status != 'pending':
+                return Response({'error': 'پرداخت انجام نشد.'}, status=400)
+        elif not payment_config()['ready'] or payment_config()['provider'] != 'zarinpal':
+            return Response({'error': 'درگاه پرداخت در دسترس نیست. کمی بعد دوباره امتحان کنید.'}, status=503)
+        # Verifying takes the money. For an order that is closed or paid another way, leave it unverified
+        # and ZarinPal returns it to the customer.
+        if payment.order.status != 'pending':
+            return Response({'error': 'این سفارش دیگر منتظر پرداخت نیست. اگر مبلغی کم شده، بانک آن را برمی‌گرداند.'}, status=409)
 
         if payment.gateway == 'demo':
-            if not settings.DEBUG or settings.PAYMENT_PROVIDER != 'demo':
-                return Response({'error': 'Demo payments are disabled.'}, status=404)
             if (payment.gateway_response or {}).get('outcome') != 'approved':
                 return Response({'error': 'Complete the demo gateway before verification.'}, status=400)
-            success, ref_id, tracking_code, error = True, f'DEMO-{payment.pk}', '', None
+            success, ref_id, card, reason = True, f'DEMO-{payment.pk}', '', None
         else:
-            if not settings.DEBUG and (settings.PAYMENT_PROVIDER != 'zarinpal' or not settings.ZARINPAL_MERCHANT_ID):
-                return Response({'error': 'Payment service is not configured.'}, status=503)
-            success, ref_id, tracking_code, error = verify_zarinpal_payment(
-                amount=payment.amount, authority=authority,
-            )
+            try:
+                success, ref_id, card, reason = verify_zarinpal_payment(amount=payment.amount, authority=payment.authority)
+            except GatewayUnavailable:
+                return Response({'error': 'بانک هنوز نتیجه را اعلام نکرده است. یک دقیقه بعد همین صفحه را تازه کنید.'}, status=503)
 
         with transaction.atomic():
-            payment = Payment.objects.select_for_update().select_related('order').get(pk=payment.pk)
             order = Order.objects.select_for_update().get(pk=payment.order_id)
-
+            payment = Payment.objects.select_for_update().select_related('order').get(pk=payment.pk)
             if payment.status == 'success':
-                return Response({
-                    'success': True,
-                    'message': 'این پرداخت قبلا انجام شده است',
-                    'ref_id': payment.ref_id,
-                    'order_id': order.id,
-                    'amount': int(payment.amount),
-                })
-
+                return self.paid(payment)
             if not success:
                 payment.status = 'failed'
                 payment.save(update_fields=['status', 'updated_at'])
-                return Response({'error': error}, status=status.HTTP_400_BAD_REQUEST)
-
-            if order.status != 'pending':
-                return Response(
-                    {'error': 'Order is no longer payable'},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+                return Response({'error': reason}, status=400)
 
             items = list(order.items.all())
-            variant_ids = sorted({item.variant_id for item in items})
-            variants = {
-                variant.id: variant
-                for variant in ProductVariant.objects.select_for_update()
-                .select_related('product')
-                .filter(id__in=variant_ids)
-            }
-
-            for item in items:
-                variant = variants[item.variant_id]
-                if variant.reserved_stock < item.quantity or variant.stock < item.quantity:
-                    return Response(
-                        {'error': 'Reserved stock is no longer available for this order'},
-                        status=status.HTTP_409_CONFLICT,
-                    )
-
-            payment.status = 'success'
-            payment.ref_id = ref_id
-            payment.tracking_code = tracking_code
-            payment.paid_at = timezone.now()
-            payment.save(
-                update_fields=['status', 'ref_id', 'tracking_code', 'paid_at', 'updated_at']
-            )
-
-            order.status = 'paid'
-            order.paid_at = timezone.now()
+            variants = {variant.pk: variant for variant in ProductVariant.objects.select_for_update()
+                        .filter(pk__in=sorted({item.variant_id for item in items}))}
+            held = all(variants[item.variant_id].reserved_stock >= item.quantity
+                       and variants[item.variant_id].stock >= item.quantity for item in items)
+            payment.status, payment.ref_id, payment.tracking_code, payment.paid_at = 'success', ref_id, card, timezone.now()
+            payment.save(update_fields=['status', 'ref_id', 'tracking_code', 'paid_at', 'updated_at'])
+            if order.status != 'pending' or not held:
+                # The order closed while the bank was answering. The money is recorded, and a person must refund it.
+                logger.critical('Payment %s was taken but order %s could not be completed; refund it.', payment.pk, order.pk)
+                return Response({'error': f'پول دریافت شد ولی سفارش بسته شده بود. با کد پیگیری {ref_id} با ما تماس بگیرید تا مبلغ را برگردانیم.'}, status=409)
+            order.status, order.paid_at = 'paid', timezone.now()
             order.save(update_fields=['status', 'paid_at', 'updated_at'])
-
             for item in items:
                 variant = variants[item.variant_id]
                 variant.stock -= item.quantity
                 variant.reserved_stock -= item.quantity
                 variant.save(update_fields=['stock', 'reserved_stock', 'updated_at'])
+                Product.objects.filter(pk=variant.product_id).update(sales_count=F('sales_count') + item.quantity, updated_at=timezone.now())
 
-                Product.objects.filter(pk=variant.product_id).update(sales_count=F('sales_count') + item.quantity,
-                                                                    updated_at=timezone.now())
-
+        payment.order = order
         try:
             send_order_notification_to_owner(order)
-            logger.info("Order notification sent to owner for order %s", order.id)
-        except Exception as exc:
-            logger.error("Failed to send order notification: %s", exc)
-
-        return Response({
-            'success': True,
-            'ref_id': ref_id,
-            'tracking_code': tracking_code,
-            'order_number': order.order_number,
-            'amount': int(payment.amount),
-            'order_id': order.id,
-        })
+        except Exception as error:
+            logger.error('Failed to notify the owner about order %s: %s', order.pk, type(error).__name__)
+        return self.paid(payment)
 
     @action(detail=False, methods=['get', 'post'])
     def demo(self, request):
-        if not settings.DEBUG or settings.PAYMENT_PROVIDER != 'demo':
+        if not settings.DEBUG or payment_config()['provider'] != 'demo':
             return Response(status=404)
         authority = request.query_params.get('authority') if request.method == 'GET' else request.data.get('authority')
         with transaction.atomic():

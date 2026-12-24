@@ -1,3 +1,5 @@
+import logging
+
 from rest_framework import status, generics, permissions, filters
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -17,11 +19,13 @@ from .serializers import (
     ContactMessageSerializer, AdminContactMessageSerializer, SiteSettingSerializer
 )
 from . import sessions
-from .utils import send_sms
+from .integrations import describe, payment_config, save_payment, save_sms, sms_config
+from .utils import SmsError, deliver_code, send_code
 from .auth_limits import (client_address, require_rate, require_resend_cooldown,
                           admin_identity, require_admin_budget, clear_admin_failures)
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 
 class AdminLoginView(APIView):
@@ -82,15 +86,9 @@ class SendOTPView(APIView):
     throttle_classes = []
     
     def post(self, request):
-        from django.conf import settings
-        if not settings.DEBUG:
-            required = {
-                'kavenegar': ('KAVENEGAR_API_KEY',),
-                'ghasedak': ('GHASEDAK_API_KEY', 'GHASEDAK_LINE_NUMBER'),
-                'custom': ('SMS_API_URL', 'SMS_API_KEY'),
-            }.get(settings.SMS_PROVIDER)
-            if not required or not all(getattr(settings, key, '') for key in required):
-                return Response({'error': 'SMS service is not configured.'}, status=503)
+        sms = sms_config()
+        if not sms['ready']:
+            return Response({'error': 'ورود با پیامک هنوز راه نیفتاده است. کمی بعد سر بزنید.'}, status=503)
         require_rate('send-ip', client_address(request), settings.AUTH_SEND_IP_LIMIT, settings.AUTH_SEND_IP_WINDOW)
         serializer = SendOTPSerializer(data=request.data)
         if serializer.is_valid():
@@ -101,20 +99,19 @@ class SendOTPView(APIView):
             otp = OTPVerification.create_otp(mobile)
             
             # Send SMS
-            message = f"کد تایید شما: {otp.code}\nاعتبار: 2 دقیقه"
-            sms_sent = send_sms(mobile, message)
+            sms_sent = send_code(mobile, otp.code)
             
             if not sms_sent:
                 return Response(
-                    {'error': 'Failed to send SMS'},
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                    {'error': 'پیامک فرستاده نشد. یک دقیقه بعد دوباره امتحان کنید.'},
+                    status=status.HTTP_502_BAD_GATEWAY
                 )
             
             data = {
                 'message': 'OTP sent successfully',
                 'expires_in': 120  # seconds
             }
-            if settings.DEBUG and settings.SMS_PROVIDER == 'console':
+            if settings.DEBUG and sms['provider'] == 'console':
                 data['development_code'] = otp.code
             return Response(data)
         
@@ -129,7 +126,7 @@ class StoreConfigView(APIView):
         thresholds = list(ShippingMethod.objects.filter(is_active=True, free_shipping_threshold__isnull=False)
                           .values_list('free_shipping_threshold', flat=True))
         return Response({'project_id': settings.STORE_PROFILE['id'],
-                         'demo_mode': settings.DEBUG and settings.PAYMENT_PROVIDER == 'demo',
+                         'demo_mode': settings.DEBUG and payment_config()['provider'] == 'demo',
                          'free_shipping_from': min(thresholds) if thresholds else None})
 
 
@@ -345,3 +342,53 @@ class AdminLogTailView(APIView):
             lines = handle.readlines()[-limit:]
 
         return Response({'lines': [line.rstrip('\n') for line in lines]})
+
+
+class AdminIntegrationsView(APIView):
+    """SMS and payment connections. Changing one can redirect customers' money, so it asks for the password again."""
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        return Response(describe())
+
+    def patch(self, request):
+        require_rate('integration-password', request.user.pk, 10, 900)
+        password = request.data.get('password')
+        if not isinstance(password, str) or not request.user.check_password(password):
+            return Response({'password': ['رمز عبور درست نیست.']}, status=400)
+        save = {'sms': save_sms, 'payment': save_payment}.get(request.data.get('section'))
+        values = request.data.get('values')
+        if save is None or not isinstance(values, dict):
+            return Response({'section': ['بخش معتبر نیست.']}, status=400)
+        save(values)
+        logger.warning('Staff user %s changed the %s connection', request.user.pk, request.data['section'])
+        return Response(describe())
+
+
+class AdminIntegrationTestView(APIView):
+    """Try the stored connection for real: one code to a chosen phone, or one unpaid request to the gateway."""
+    permission_classes = [permissions.IsAdminUser]
+
+    def post(self, request, section):
+        require_rate('integration-test', request.user.pk, 10, 900)
+        if section == 'sms':
+            serializer = SendOTPSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            try:
+                deliver_code(serializer.validated_data['mobile'], OTPVerification.generate_code())
+            except SmsError as error:
+                return Response({'ok': False, 'message': str(error)})
+            simulated = sms_config()['provider'] == 'console'
+            return Response({'ok': True, 'message': 'حالت آزمایشی روشن است و پیامکی فرستاده نشد.' if simulated else 'سرویس پیامک پذیرفت. اگر تا یک دقیقه نرسید، گزارش ارسال را در پنل پیامک ببینید.'})
+        from payments.utils import GatewayUnavailable, initiate_zarinpal_payment
+        config = payment_config()
+        if config['provider'] == 'demo':
+            return Response({'ok': True, 'message': 'درگاه آزمایشی داخلی روشن است و به بانک وصل نمی‌شود.'})
+        if not config['ready']:
+            return Response({'ok': False, 'message': 'اول کد پذیرنده را ذخیره کنید.'})
+        origin = next((item for item in settings.CORS_ALLOWED_ORIGINS), 'https://example.com')
+        try:
+            ok, _, reason = initiate_zarinpal_payment(10000, 'آزمایش اتصال فروشگاه', '', f'{origin}/payment/verify')
+        except GatewayUnavailable:
+            return Response({'ok': False, 'message': 'زرین‌پال جواب نداد. اینترنت سرور را بررسی کنید.'})
+        return Response({'ok': ok, 'message': 'زرین‌پال کد پذیرنده را پذیرفت. پولی جابه‌جا نشد.' if ok else reason})

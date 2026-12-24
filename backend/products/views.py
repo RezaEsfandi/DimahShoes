@@ -36,14 +36,14 @@ class ProtectedDeleteMixin:
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
     """List and retrieve active storefront categories."""
-    queryset = Category.objects.filter(is_active=True, parent=None).prefetch_related('children__children')
+    queryset = Category.objects.filter(is_active=True, parent=None).prefetch_related('sizes', 'children__children', 'children__parent__sizes')
     serializer_class = CategorySerializer
     lookup_field = 'slug'
 
 
 class AdminCategoryViewSet(ProtectedDeleteMixin, viewsets.ModelViewSet):
     """Admin CRUD for the complete category tree."""
-    queryset = Category.objects.all().select_related('parent')
+    queryset = Category.objects.all().select_related('parent').prefetch_related('sizes')
     serializer_class = AdminCategorySerializer
     permission_classes = [IsAdminUser]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -64,6 +64,38 @@ class AdminCategoryViewSet(ProtectedDeleteMixin, viewsets.ModelViewSet):
             for position, pk in enumerate(ids):
                 rows[pk].order = position
             Category.objects.bulk_update(rows.values(), ['order'])
+        return Response(status=204)
+
+    @action(detail=True, methods=['get', 'post'])
+    def removal(self, request, pk=None):
+        """What deleting this category would take with it, and the deletion itself.
+
+        Its shoes either move to another category or go too. A shoe somebody has already
+        bought is archived instead of erased, so old orders stay complete.
+        """
+        category = self.get_object()
+        with transaction.atomic():
+            branch, frontier = {category.pk}, {category.pk}
+            while frontier:
+                frontier = set(Category.objects.filter(parent_id__in=frontier).values_list('pk', flat=True)) - branch
+                branch |= frontier
+            products = Product.objects.filter(category_id__in=branch)
+            sold = products.filter(variants__order_items__isnull=False).distinct()
+            if request.method == 'GET':
+                return Response({'subcategories': len(branch) - 1, 'products': products.count(), 'sold': sold.count()})
+            move_to, erase = request.data.get('move_to'), request.data.get('delete_products') is True
+            if move_to is not None:
+                target = Category.objects.filter(pk=move_to).first() if type(move_to) is int else None
+                if target is None or target.pk in branch:
+                    return Response({'move_to': ['Choose a category outside the one being deleted.']}, status=400)
+                products.update(category=target)
+            elif erase:
+                keep = list(sold.values_list('pk', flat=True))
+                Product.objects.filter(pk__in=keep).update(category=None, is_active=False, is_featured=False)
+                products.exclude(pk__in=keep).delete()
+            elif products.exists():
+                return Response({'detail': 'Say where the products go.'}, status=409)
+            Category.objects.filter(pk__in=branch).delete()
         return Response(status=204)
 
 

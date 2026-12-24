@@ -1,239 +1,151 @@
-import requests
-from django.conf import settings
+"""Outgoing SMS. Providers follow their published APIs; failures come back as a Persian reason."""
 import logging
+from datetime import datetime, timezone
+
+import requests
+
+from .integrations import sms_config
 
 logger = logging.getLogger(__name__)
+TIMEOUT = 10
 
 
-def send_console_sms(mobile, message):
-    """
-    Console SMS provider for development - prints OTP to console
-    """
-    print("\n" + "="*60)
-    print("📱 SMS SENT (Development Mode)")
-    print("="*60)
-    print(f"To: {mobile}")
-    print(f"Message: {message}")
-    print("="*60 + "\n")
-    logger.info(f"Development SMS sent to {mobile}: {message}")
-    return True
+class SmsError(Exception):
+    """The message was not accepted. The text is safe to show to shop staff."""
+
+
+def _call(method, url, **kwargs):
+    try:
+        response = requests.request(method, url, timeout=TIMEOUT, allow_redirects=False, **kwargs)
+    except requests.RequestException as error:
+        # The exception text can contain the URL, and Kavenegar's URL contains the key.
+        raise SmsError(f'به سرویس پیامک وصل نشدیم ({type(error).__name__}).') from None
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        body = {}
+    return response, body
+
+
+def _refused(detail):
+    raise SmsError(f'سرویس پیامک نپذیرفت: {str(detail)[:200]}')
+
+
+def _console(mobile, text):
+    print(f'\n--- SMS (development, not sent) to {mobile} ---\n{text}\n---\n')
+
+
+def _kavenegar(config, action, data):
+    response, body = _call('post', f"https://api.kavenegar.com/v1/{config['api_key']}/{action}.json", data=data)
+    status = (body.get('return') or {}).get('status', response.status_code)
+    if status != 200:
+        _refused((body.get('return') or {}).get('message') or f'خطای {status}')
+
+
+def _smsir(config, path, data):
+    response, body = _call('post', f'https://api.sms.ir/v1/send/{path}', json=data, headers={'x-api-key': config['api_key']})
+    if response.status_code != 200 or body.get('status') != 1:
+        _refused(body.get('message') or f'خطای {response.status_code}')
+
+
+MELIPAYAMAK_ERRORS = {
+    '0': 'نام کاربری یا رمز درست نیست.', '2': 'اعتبار پنل کافی نیست.', '-4': 'کد متن درست نیست یا هنوز تأیید نشده.',
+    '-5': 'متغیرها با متن پیش‌فرض نمی‌خوانند.', '-1': 'دسترسی وب‌سرویس فعال نیست.', '-111': 'آی‌پی سرور مجاز نیست.',
+    '-110': 'به جای رمز عبور باید ApiKey بگذارید.', '-109': 'باید آی‌پی مجاز را در پنل پیامک ثبت کنید.', '35': 'شمارهٔ گیرنده در لیست سیاه مخابرات است.',
+}
+
+
+def _melipayamak(config, method, data):
+    response, body = _call('post', f'https://rest.payamak-panel.com/api/SendSMS/{method}',
+                           data={'username': config['username'], 'password': config['api_key'], **data})
+    value = str(body.get('Value', ''))
+    # A delivery id is longer than 15 digits; anything shorter is an error number.
+    if response.status_code != 200 or not (value.isdigit() and len(value) >= 15):
+        _refused(MELIPAYAMAK_ERRORS.get(value) or f"خطای {value or response.status_code}")
+
+
+def _ghasedak(config, action, data):
+    response, body = _call('post', f'https://gateway.ghasedak.me/rest/api/v1/WebService/{action}', json=data,
+                           headers={'ApiKey': config['api_key']})
+    if not (body.get('isSuccess') or body.get('IsSuccess')):
+        _refused(body.get('message') or body.get('Message') or f'خطای {response.status_code}')
+
+
+def _custom(config, mobile, text):
+    response, _ = _call('post', config['url'], json={'mobile': mobile, 'message': text},
+                        headers={'Authorization': f"Bearer {config['api_key']}"})
+    if not 200 <= response.status_code < 300:
+        _refused(f'خطای {response.status_code}')
+
+
+def deliver_code(mobile, code):
+    """Sign-in codes go through the provider's approved template, which also reaches numbers that block adverts."""
+    config = sms_config()
+    if not config['ready']:
+        raise SmsError('سرویس پیامک هنوز تنظیم نشده است.')
+    provider, template = config['provider'], config.get('template')
+    text = f'کد ورود شما: {code}\nتا ۲ دقیقه معتبر است.'
+    if provider == 'console':
+        _console(mobile, text)
+    elif provider == 'kavenegar' and template:
+        _kavenegar(config, 'verify/lookup', {'receptor': mobile, 'token': code, 'template': template})
+    elif provider == 'smsir':
+        _smsir(config, 'verify', {'mobile': mobile, 'templateId': int(template),
+                                  'parameters': [{'name': config.get('param') or 'Code', 'value': code}]})
+    elif provider == 'melipayamak':
+        _melipayamak(config, 'BaseServiceNumber', {'text': code, 'to': mobile, 'bodyId': template})
+    elif provider == 'ghasedak':
+        _ghasedak(config, 'SendOtpSMS', {
+            'sendDate': datetime.now(timezone.utc).isoformat(), 'receptors': [{'mobile': mobile, 'clientReferenceId': '1'}],
+            'templateName': template, 'inputs': [{'param': config.get('param') or 'Code', 'value': code}], 'udh': False, 'isVoice': False})
+    else:
+        deliver_text(mobile, text)
+
+
+def deliver_text(mobile, text):
+    """Order news. Needs a sending line in the providers that separate it from codes."""
+    config = sms_config()
+    if not config['ready']:
+        raise SmsError('سرویس پیامک هنوز تنظیم نشده است.')
+    provider, sender = config['provider'], config.get('sender')
+    if provider in {'smsir', 'melipayamak', 'ghasedak'} and not sender:
+        raise SmsError('برای این پیامک باید شمارهٔ خط ارسال را هم وارد کنید.')
+    if provider == 'console':
+        _console(mobile, text)
+    elif provider == 'kavenegar':
+        _kavenegar(config, 'sms/send', {'receptor': mobile, 'message': text, **({'sender': sender} if sender else {})})
+    elif provider == 'smsir':
+        _smsir(config, 'bulk', {'lineNumber': int(sender) if sender.isdigit() else sender, 'messageText': text, 'mobiles': [mobile], 'sendDateTime': None})
+    elif provider == 'melipayamak':
+        _melipayamak(config, 'SendSMS', {'to': mobile, 'from': sender, 'text': text, 'isflash': 'false'})
+    elif provider == 'ghasedak':
+        _ghasedak(config, 'SendSingleSMS', {'message': text, 'receptor': mobile, 'lineNumber': sender,
+                                            'sendDate': datetime.now(timezone.utc).isoformat(), 'clientReferenceId': '1', 'udh': False})
+    else:
+        _custom(config, mobile, text)
+
+
+def _quietly(send, mobile, value):
+    try:
+        send(mobile, value)
+        return True
+    except SmsError as error:
+        logger.error('SMS to %s failed: %s', f'{mobile[:4]}***{mobile[-2:]}', error)
+        return False
+
+
+def send_code(mobile, code):
+    return _quietly(deliver_code, mobile, code)
 
 
 def send_sms(mobile, message):
-    """
-    Send SMS using configured provider
-    """
-    provider = settings.SMS_PROVIDER
-    
-    try:
-        if provider == 'console':
-            return send_console_sms(mobile, message)
-        elif provider == 'kavenegar':
-            return send_kavenegar_sms(mobile, message)
-        elif provider == 'ghasedak':
-            return send_ghasedak_sms(mobile, message)
-        elif provider == 'custom':
-            return send_custom_sms(mobile, message)
-        else:
-            logger.error(f"Unknown SMS provider: {provider}")
-            return False
-    except Exception as e:
-        logger.error(f"SMS sending error: {str(e)}")
-        return False
-
-
-def send_kavenegar_sms(mobile, message):
-    """Send SMS using Kavenegar API"""
-    api_key = settings.KAVENEGAR_API_KEY
-    sender = getattr(settings, 'KAVENEGAR_SENDER', '2000660110')
-    
-    if not api_key:
-        logger.warning("Kavenegar API key not configured")
-        return False
-    
-    url = f"https://api.kavenegar.com/v1/{api_key}/sms/send.json"
-    
-    data = {
-        'sender': sender,
-        'receptor': mobile,
-        'message': message
-    }
-    
-    try:
-        response = requests.post(url, data=data, timeout=10)
-        response.raise_for_status()
-        logger.info(f"SMS sent successfully to {mobile}")
-        return True
-    except requests.RequestException as e:
-        logger.error(f"Kavenegar SMS error: {str(e)}")
-        return False
-
-
-def send_ghasedak_sms(mobile, message):
-    """Send SMS using Ghasedak API"""
-    api_key = settings.GHASEDAK_API_KEY
-    
-    if not api_key:
-        logger.warning("Ghasedak API key not configured")
-        return False
-    
-    url = "https://api.ghasedak.me/v2/sms/send/simple"
-    
-    headers = {
-        'apikey': api_key,
-        'Content-Type': 'application/x-www-form-urlencoded'
-    }
-    
-    data = {
-        'receptor': mobile,
-        'message': message
-    }
-    
-    try:
-        response = requests.post(url, headers=headers, data=data, timeout=10)
-        response.raise_for_status()
-        return True
-    except requests.RequestException as e:
-        logger.error(f"Ghasedak SMS error: {str(e)}")
-        return False
-
-
-def send_custom_sms(mobile, message):
-    """Send SMS using custom API"""
-    api_url = settings.SMS_API_URL
-    api_key = settings.SMS_API_KEY
-    
-    if not api_url or not api_key:
-        logger.warning("Custom SMS API not configured")
-        return False
-    
-    headers = {
-        'Authorization': f'Bearer {api_key}',
-        'Content-Type': 'application/json'
-    }
-    
-    data = {
-        'mobile': mobile,
-        'message': message
-    }
-    
-    try:
-        response = requests.post(api_url, headers=headers, json=data, timeout=10)
-        response.raise_for_status()
-        return True
-    except requests.RequestException as e:
-        logger.error(f"Custom SMS error: {str(e)}")
-        return False
+    return _quietly(deliver_text, mobile, message)
 
 
 def send_order_notification_to_owner(order):
-    """
-    Send order notification SMS to site owner using Kavenegar Lookup (Template)
-    """
-    owner_mobile = getattr(settings, 'SITE_OWNER_MOBILE', None)
-    if not owner_mobile:
-        logger.warning("Site owner mobile not configured")
+    owner = sms_config().get('owner_mobile')
+    if not owner:
         return False
-    
-    sms_provider = settings.SMS_PROVIDER
-    
-    # For console mode
-    if sms_provider == 'console':
-        items_count = order.items.count()
-        total_amount = f"{order.total:,}"
-        customer_name = order.shipping_full_name
-        customer_mobile = order.shipping_mobile
-        
-        message = (
-            f"سفارش جديد ثبت شد\n"
-            f"شماره سفارش: {order.id}\n"
-            f"مشتري: {customer_name}\n"
-            f"موبايل: {customer_mobile}\n"
-            f"تعداد: {items_count} محصول\n"
-            f"مبلغ: {total_amount} تومان"
-        )
-        
-        logger.info(f"Sending order notification to owner: {owner_mobile}")
-        return send_sms(owner_mobile, message)
-    
-    # For Ghasedak API
-    if sms_provider == 'ghasedak':
-        api_key = settings.GHASEDAK_API_KEY
-        line_number = getattr(settings, 'GHASEDAK_LINE_NUMBER', '')
-        
-        if not api_key:
-            logger.warning("Ghasedak API key not configured")
-            return send_console_sms(owner_mobile, f"سفارش جديد {order.id}")
-        
-        items_count = order.items.count()
-        total_amount = f"{order.total:,}"
-        customer_name = order.shipping_full_name
-        
-        message = f"سفارش جديد {order.id} - {customer_name} - {items_count} محصول - {total_amount} تومان"
-        
-        url = "https://gateway.ghasedak.me/rest/api/v1/WebService/SendSingleSMS"
-        headers = {
-            'ApiKey': api_key,
-            'Content-Type': 'application/json'
-        }
-        
-        data = {
-            'message': message,
-            'receptor': owner_mobile,
-            'linenumber': line_number,
-            'senddate': '',
-            'checkid': str(order.id)
-        }
-        
-        try:
-            response = requests.post(url, json=data, headers=headers, timeout=10)
-            result = response.json()
-            
-            if result.get('IsSuccess'):
-                logger.info(f"Ghasedak order notification sent to {owner_mobile}")
-                return True
-            else:
-                logger.error(f"Ghasedak order notification error: {result}")
-                return send_console_sms(owner_mobile, message)
-        except Exception as e:
-            logger.error(f"Ghasedak order notification error: {str(e)}")
-            return send_console_sms(owner_mobile, message)
-    
-    # For Kavenegar - use simple send
-    api_key = settings.KAVENEGAR_API_KEY
-    if not api_key:
-        logger.warning("Kavenegar API key not configured")
-        return False
-    
-    items_count = order.items.count()
-    total_amount = f"{order.total:,}"
-    customer_name = order.shipping_full_name
-    
-    # Simple message for Kavenegar
-    message = f"سفارش جديد {order.id} - {customer_name} - {items_count} محصول - {total_amount} تومان"
-    
-    url = f"https://api.kavenegar.com/v1/{api_key}/sms/send.json"
-    sender = getattr(settings, 'KAVENEGAR_SENDER', '2000660110')
-    
-    data = {
-        'sender': sender,
-        'receptor': owner_mobile,
-        'message': message
-    }
-    
-    try:
-        response = requests.post(url, data=data, timeout=10)
-        result = response.json()
-        
-        if result.get('return', {}).get('status') == 200:
-            logger.info(f"Order notification sent successfully to {owner_mobile}")
-            return True
-        else:
-            logger.error(f"Kavenegar order notification error: {result}")
-            # Fallback to console
-            return send_console_sms(owner_mobile, message)
-    except Exception as e:
-        logger.error(f"Kavenegar order notification error: {str(e)}")
-        # Fallback to console
-        return send_console_sms(owner_mobile, message)
-
+    return send_sms(owner, f'سفارش تازه {order.order_number}\n{order.items.count()} قلم، {int(order.total):,} تومان')

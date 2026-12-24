@@ -60,7 +60,7 @@ class AuthenticationGuardTests(TestCase):
         self.assertNotIn('refresh', response.data)
 
     def test_resend_cooldown_preserves_the_first_code_even_from_another_ip(self):
-        with patch('accounts.views.send_sms', return_value=True) as sms:
+        with patch('accounts.views.send_code', return_value=True) as sms:
             first = self.client.post('/api/v1/auth/send-otp/', {'mobile': self.mobile})
             self.assertEqual(first.status_code, 200)
             code = OTPVerification.objects.get(mobile=self.mobile).code
@@ -71,7 +71,7 @@ class AuthenticationGuardTests(TestCase):
 
     @override_settings(AUTH_SEND_IP_LIMIT=2)
     def test_send_limit_ignores_untrusted_forwarding_header_spoofs(self):
-        with patch('accounts.views.send_sms', return_value=True):
+        with patch('accounts.views.send_code', return_value=True):
             for number in range(3):
                 response = self.client.post('/api/v1/auth/send-otp/', {'mobile': f'0912345678{number}'},
                                             HTTP_X_REAL_IP=f'192.0.2.{number + 1}', HTTP_X_FORWARDED_FOR=f'192.0.2.{number + 1}')
@@ -117,7 +117,7 @@ class AuthenticationGuardTests(TestCase):
         otp = OTPVerification.create_otp(self.mobile)
         with patch('django.core.cache.backends.locmem.LocMemCache.add', side_effect=ConnectionError('offline')), \
              patch('django.core.cache.backends.locmem.LocMemCache.get', side_effect=ConnectionError('offline')), \
-             patch('accounts.views.send_sms') as sms:
+             patch('accounts.views.send_code') as sms:
             send = self.client.post('/api/v1/auth/send-otp/', {'mobile': '09123456788'})
             verify = self.verify(otp.code)
             admin = self.client.post('/api/v1/auth/admin/login/', {'email': 'owner@example.test', 'password': 'Correct-82645-password'})

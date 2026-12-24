@@ -1,7 +1,11 @@
-from unittest.mock import patch
+from datetime import timedelta
+from unittest.mock import Mock, patch
+
+import requests
 
 from django.test import TestCase
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from django.contrib.auth import get_user_model
@@ -75,7 +79,7 @@ class DemoPaymentTest(TestCase):
 
 
 # Gateway calls are mocked below; never inherit credentials from a local .env.
-@override_settings(PAYMENT_PROVIDER='zarinpal', SMS_PROVIDER='console',
+@override_settings(PAYMENT_PROVIDER='zarinpal', SMS_PROVIDER='console', ZARINPAL_SANDBOX=False,
                    ZARINPAL_MERCHANT_ID='00000000-0000-4000-8000-000000000001')
 class PaymentStockFinalizationTest(TestCase):
     @patch('payments.views.send_order_notification_to_owner')
@@ -213,3 +217,81 @@ class PaymentStockFinalizationTest(TestCase):
         self.assertEqual(response.data['payment_id'], self.payment.id)
         self.assertEqual(response.data['authority'], self.payment.authority)
         initiate_mock.assert_not_called()
+
+    # What ZarinPal really answers, captured from its sandbox.
+    def answer(self, data=None, errors=None, status=200):
+        return Mock(status_code=status, json=lambda: {'data': data if data is not None else {}, 'errors': errors or []})
+
+    def initiate(self):
+        return self.client.post('/api/v1/payments/initiate/', {
+            'order_id': self.order.pk, 'callback_url': 'http://localhost:3300/payment/verify'}, format='json')
+
+    def verify(self):
+        return self.client.post('/api/v1/payments/verify/', {'authority': self.payment.authority}, format='json')
+
+    @patch('payments.utils.requests.post')
+    def test_gateway_is_told_the_price_is_toman(self, post):
+        self.payment.delete()
+        post.return_value = self.answer({'code': 100, 'authority': 'A00000000000000000000000000000000001'})
+        response = self.initiate()
+        self.assertEqual(response.data['payment_url'], 'https://payment.zarinpal.com/pg/StartPay/A00000000000000000000000000000000001')
+        sent = post.call_args.kwargs['json']
+        self.assertEqual((sent['amount'], sent['currency']), (int(self.order.total), 'IRT'))
+
+    @patch('payments.utils.requests.post')
+    def test_refused_request_opens_no_payment(self, post):
+        self.payment.delete()
+        post.return_value = self.answer(errors={'code': -9, 'message': 'Validation error'})
+        self.assertEqual(self.initiate().status_code, 502)
+        self.assertFalse(Payment.objects.exists())
+
+    @patch('payments.views.send_order_notification_to_owner')
+    @patch('payments.utils.requests.post')
+    def test_already_verified_still_completes_the_order(self, post, _notify):
+        post.return_value = self.answer({'code': 101, 'ref_id': 201, 'card_pan': '502229******5995'})
+        self.assertEqual(self.verify().data['ref_id'], '201')
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, 'paid')
+
+    @patch('payments.views.send_order_notification_to_owner')
+    @patch('payments.utils.requests.post')
+    def test_silent_bank_leaves_the_payment_open_until_it_answers(self, post, _notify):
+        post.side_effect = requests.Timeout()
+        self.assertEqual(self.verify().status_code, 503)
+        self.payment.refresh_from_db()
+        self.assertEqual(self.payment.status, 'pending')
+        post.side_effect = None
+        post.return_value = self.answer({'code': 100, 'ref_id': 7})
+        self.assertEqual(self.verify().status_code, 200)
+
+    @patch('payments.utils.requests.post')
+    def test_money_is_not_taken_for_a_closed_order(self, post):
+        self.order.status = 'cancelled'
+        self.order.save(update_fields=['status'])
+        self.assertEqual(self.verify().status_code, 409)
+        post.assert_not_called()
+
+    @patch('payments.utils.requests.post')
+    def test_after_a_refusal_the_customer_gets_a_new_page(self, post):
+        post.return_value = self.answer(errors={'code': -51, 'message': 'Session is not valid'})
+        self.assertEqual(self.verify().status_code, 400)
+        post.return_value = self.answer({'code': 100, 'authority': 'A00000000000000000000000000000000002'})
+        self.assertTrue(self.initiate().data['authority'].endswith('2'))
+
+    @patch('payments.views.send_order_notification_to_owner')
+    @patch('payments.utils.requests.post')
+    def test_expired_page_that_was_paid_is_found_instead_of_charging_twice(self, post, _notify):
+        Payment.objects.update(created_at=timezone.now() - timedelta(minutes=15))
+        post.return_value = self.answer({'code': 100, 'ref_id': 9})
+        self.assertIn('Status=OK', self.initiate().data['payment_url'])
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, 'paid')
+
+    @patch('payments.utils.requests.post')
+    def test_sandbox_money_buys_nothing_in_a_live_shop(self, post):
+        Payment.objects.update(authority='S000000000000000000000000000000d7dgo')
+        self.payment.refresh_from_db()
+        self.assertEqual(self.verify().status_code, 400)
+        with override_settings(ZARINPAL_SANDBOX=True):
+            self.assertEqual(self.initiate().status_code, 503)
+        post.assert_not_called()
