@@ -24,6 +24,7 @@ export default function Footer() {
             {contact.email && <p><a href={`mailto:${contact.email}`} className="hover:underline">{contact.email}</a></p>}
             {contact.address && <p>{contact.address}</p>}
           </address>
+          <Enamad href={footer.enamad} />
           <p className="mt-3 flex gap-4 text-sm">{SOCIAL.map(([key, label]) => contact[key] && <a key={key} href={contact[key]} target="_blank" rel="noopener noreferrer" className="underline">{label}</a>)}</p>
         </div>
         {groups.map(([title, links]) => (
@@ -36,6 +37,17 @@ export default function Footer() {
       </div>
       <p className="shop border-t border-white/20 py-5 text-[13px] text-white/70">{year}، {footer.copyright} {footer.credit_text}</p>
     </footer>
+  )
+}
+
+/** eNAMAD serves its logo only to the registered domain, so both the link and the picture must send our address. */
+function Enamad({ href }: { href: string }) {
+  if (!href) return null
+  return (
+    <a href={href} target="_blank" rel="noopener" referrerPolicy="origin" className="mt-5 grid h-[152px] w-[141px] place-items-center rounded bg-white p-2 text-center text-sm font-bold text-ink">
+      {/* eslint-disable-next-line @next/next/no-img-element -- must be fetched by the visitor's browser, from eNAMAD itself */}
+      <img src={href.replace('/?', '/logo.aspx?')} alt="نماد اعتماد الکترونیکی" width={125} height={136} loading="lazy" referrerPolicy="origin" />
+    </a>
   )
 }
 

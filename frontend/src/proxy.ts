@@ -20,7 +20,7 @@ export function proxy(request: NextRequest) {
     // Development tooling injects <style> tags; production allows only nonced ones.
     dev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
     "style-src-attr 'unsafe-inline'",
-    `img-src 'self' data: blob: ${api} ${imageHosts}`.trim(),
+    `img-src 'self' data: blob: https://trustseal.enamad.ir ${api} ${imageHosts}`.trim(),
     "font-src 'self'",
     `connect-src 'self' ${api}${dev ? ' ws:' : ''}`,
     "object-src 'none'",

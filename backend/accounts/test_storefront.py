@@ -102,6 +102,23 @@ class StorefrontContentTests(TestCase):
         self.assertEqual(data['home']['categories_title'], 'عنوان من')
         self.assertNotIn('categories', data['home'])
 
+    def test_enamad_code_is_reduced_to_its_two_identifiers(self):
+        self.client.force_authenticate(self.admin)
+        save = lambda **footer: self.client.put(self.admin_url, {'footer': footer}, format='json')
+        clean = 'https://trustseal.enamad.ir/?id=12345&Code=AbC123xyz789'
+        pasted = ("<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=12345&Code=AbC123xyz789'><img referrerpolicy='origin' "
+                  "src='https://trustseal.enamad.ir/logo.aspx?id=12345&Code=AbC123xyz789' alt='' style='cursor:pointer' code='AbC123xyz789' onerror='alert(1)'></a>")
+        for given in (pasted, pasted.replace('&', '&amp;'), clean):
+            self.assertEqual(save(enamad=given).status_code, 200, given)
+            self.assertEqual(self.client.get(self.public_url).data['footer']['enamad'], clean)
+        for given in ('<script>alert(1)</script>', 'https://evil.example/?id=1&Code=AbC123xyz', 'https://trustseal.enamad.ir.evil.example/?id=1&Code=AbC123xyz',
+                      'http://trustseal.enamad.ir/?id=1&Code=AbC123xyz', 'https://trustseal.enamad.ir/?id=1'):
+            self.assertEqual(save(enamad=given).status_code, 400, given)
+        for given, kept in (('<meta name="enamad" content="998877" />', '998877'), ('998877', '998877'), ('', '')):
+            self.assertEqual(save(enamad_meta=given).status_code, 200, given)
+            self.assertEqual(self.client.get(self.public_url).data['footer']['enamad_meta'], kept)
+        self.assertEqual(save(enamad_meta='"><script>').status_code, 400)
+
     def test_staff_can_control_home_headings_copyright_and_automatic_navigation(self):
         self.client.force_authenticate(self.admin)
         response = self.client.put(self.admin_url, {

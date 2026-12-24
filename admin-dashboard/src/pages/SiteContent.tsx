@@ -50,7 +50,7 @@ const fields: Field[] = [
   toggle('navigation_auto_categories', 'نمایش خودکار دسته‌بندی‌ها در منو'),
   list('navigation', 'پیوندهای منوی اصلی', [...linkFields, toggle('accent', 'رنگ ویژه'), toggle('enabled', 'نمایش پیوند')]),
   list('service_navigation', 'پیوندهای نوار بالای سایت', [...linkFields, toggle('enabled', 'نمایش پیوند')]),
-  group('footer', 'پایین صفحه', [long('description', 'معرفی پایین صفحه'), text('customer_title', 'عنوان ستون خدمات'), text('about_title', 'عنوان ستون معرفی'), text('story_label', 'متن پیوند داستان فروشگاه'), text('credit_text', 'متن پایانی پایین صفحه'), text('newsletter_title', 'عنوان خبرنامه'), long('newsletter_text', 'توضیح خبرنامه'), long('copyright', 'متن حقوق فروشگاه'), list('customer_links', 'پیوندهای خدمات مشتریان', linkFields), list('about_links', 'پیوندهای درباره فروشگاه', linkFields)]),
+  group('footer', 'پایین صفحه', [long('enamad', 'کد نماد اعتماد (اینماد)؛ کد دریافتی از سایت اینماد را کامل بچسبانید'), text('enamad_meta', 'عدد متا تگ اینماد؛ فقط اگر برای تأیید مالکیت سایت خواستند'), long('description', 'معرفی پایین صفحه'), text('customer_title', 'عنوان ستون خدمات'), text('about_title', 'عنوان ستون معرفی'), text('story_label', 'متن پیوند داستان فروشگاه'), text('credit_text', 'متن پایانی پایین صفحه'), text('newsletter_title', 'عنوان خبرنامه'), long('newsletter_text', 'توضیح خبرنامه'), long('copyright', 'متن حقوق فروشگاه'), list('customer_links', 'پیوندهای خدمات مشتریان', linkFields), list('about_links', 'پیوندهای درباره فروشگاه', linkFields)]),
   group('home', 'صفحه اصلی', [
     group('hero', 'بنر اصلی', [toggle(), text('eyebrow', 'نوشته بالای بنر اصلی'), text('title', 'عنوان بنر اصلی'), long('description', 'توضیحات بنر اصلی'), toggle('live', 'ویترین زنده (تصویر ثابت را فقط وقتی خاموش است نشان می‌دهد)'), image('image', 'تصویر بنر اصلی'), text('primary_label', 'متن پیوند اول (کنار تصویر ثابت)'), text('primary_href', 'نشانی دکمه اول'), text('secondary_label', 'متن پیوند دوم (کنار تصویر ثابت)'), text('secondary_href', 'نشانی دکمه دوم')]),
     text('categories_title', 'عنوان بخش دسته‌ها'), long('categories_subtitle', 'توضیح بخش دسته‌ها'),
@@ -142,7 +142,7 @@ function FieldsEditor({ definitions, value, onChange, onUpload, path = '', label
       </div><p className="mt-2 text-xs text-gray-500">PNG، JPEG، WEBP یا GIF؛ حداکثر ۵ مگابایت و ۱۶ میلیون پیکسل. متن جایگزین نشان را در فیلد مربوط وارد کنید.</p>
     </div>
     return <label key={key} htmlFor={key} className="block text-sm font-medium">{label}{field.kind === 'long'
-      ? <textarea id={key} rows={field.key === 'body' || field.key === 'answer' ? 5 : 3} maxLength={field.key === 'body' || field.key === 'answer' ? 12000 : 4000} value={String(current || '')} onChange={event => change(event.target.value)} className={inputClass} />
+      ? <textarea id={key} dir={field.key === 'enamad' ? 'ltr' : undefined} rows={field.key === 'body' || field.key === 'answer' ? 5 : 3} maxLength={field.key === 'body' || field.key === 'answer' ? 12000 : 4000} value={String(current || '')} onChange={event => change(event.target.value)} className={inputClass} />
       : <input id={key} type="text" maxLength={/href|instagram|telegram|whatsapp/.test(field.key) ? 2048 : 300} dir={/href|instagram|telegram|whatsapp|email|phone|mobile/.test(field.key) ? 'ltr' : undefined} value={String(current || '')} onChange={event => change(event.target.value)} className={inputClass} />}</label>
   })}</div>
 }

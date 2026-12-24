@@ -16,6 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(siteUrl),
     title: { default: content.seo.title, template: `%s | ${content.brand.name}` },
     description: content.seo.description,
+    ...(content.footer.enamad_meta ? { other: { enamad: content.footer.enamad_meta } } : {}),
     openGraph: { locale: 'fa_IR', type: 'website', siteName: content.brand.name, images: ['/images/storefront/og.png'] },
   }
 }

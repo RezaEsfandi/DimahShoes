@@ -1,6 +1,8 @@
 """Whitelisted plain-text publication contract; never expose generic site settings."""
 import copy
+import html
 import json
+import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -35,7 +37,8 @@ SCHEMA = {
     'navigation': [{**LINK_ITEM, 'accent': BOOL, 'enabled': BOOL}],
     'footer': {'copyright': TEXT, 'description': TEXT, 'newsletter_title': SHORT, 'newsletter_text': TEXT,
                'customer_title': SHORT, 'about_title': SHORT, 'story_label': SHORT, 'credit_text': SHORT,
-               'customer_links': [LINK_ITEM], 'about_links': [LINK_ITEM]},
+               'customer_links': [LINK_ITEM], 'about_links': [LINK_ITEM],
+               'enamad': ('enamad', 2000), 'enamad_meta': ('enamad_meta', 300)},
     'home': {
         'categories_title': SHORT, 'categories_subtitle': TEXT,
         'benefits_title': SHORT, 'benefits_subtitle': TEXT,
@@ -89,6 +92,25 @@ def _safe_url(value, image=False):
         return False
 
 
+def _enamad(value, path):
+    """Staff paste whatever eNAMAD gives them; only its two identifiers are kept, so no HTML ever reaches a page."""
+    text = html.unescape(html.unescape(value)).strip()
+    if not text:
+        return ''
+    found = re.search(r'https://trustseal\.enamad\.ir/(?:logo\.aspx)?\?id=(\d{1,12})&code=([A-Za-z0-9]{6,64})(?![A-Za-z0-9])', text, re.I)
+    if not found:
+        _fail(path, 'کد اینماد شناخته نشد. کدی را که سایت اینماد داده کامل بچسبانید؛ باید trustseal.enamad.ir داخلش باشد.')
+    return f'https://trustseal.enamad.ir/?id={found[1]}&Code={found[2]}'
+
+
+def _enamad_meta(value, path):
+    text = html.unescape(value).strip()
+    found = re.fullmatch(r'(\d{1,20})', text, re.ASCII) or re.search(r'''name=["']enamad["'][^>]*content=["'](\d{1,20})["']''', text, re.I | re.ASCII)
+    if text and not found:
+        _fail(path, 'عدد تأیید اینماد، یا خود متا تگ آن را وارد کنید.')
+    return found[1] if found else ''
+
+
 def _validate(value, schema, path=''):
     if isinstance(schema, dict):
         if not isinstance(value, dict):
@@ -120,6 +142,10 @@ def _validate(value, schema, path=''):
             _fail(path, f'متن با حداکثر {maximum} نویسه وارد کنید.')
         if kind in {'link', 'image'} and not _safe_url(value, image=kind == 'image'):
             _fail(path, 'نشانی مجاز نیست؛ مسیر داخلی یا نشانی امن معتبر وارد کنید.')
+        if kind == 'enamad':
+            return _enamad(value, path)
+        if kind == 'enamad_meta':
+            return _enamad_meta(value, path)
         if kind == 'icon' and value not in {'shield', 'truck', 'refresh', 'feather', 'package'}:
             _fail(path, 'آیکون معتبر انتخاب کنید.')
     return value
